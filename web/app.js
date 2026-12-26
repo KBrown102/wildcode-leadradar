@@ -182,6 +182,11 @@ function initShell() {
   maxBtn.addEventListener('click', () => sh.toggleMaximize());
   sh.isMaximized().then(setMax).catch(() => {});
   if (sh.onMaximizeChange) sh.onMaximizeChange(setMax);
+  // 托盘菜单：直达各屏 / 立即同步抖音群（主进程先把窗口显示出来再发指令）
+  if (sh.onTrayCommand) sh.onTrayCommand((cmd) => {
+    if (cmd.type === 'go' && /^v[0-8]$/.test(cmd.view)) switchView(cmd.view);
+    else if (cmd.type === 'sync') LR.sync('douyin');
+  });
 }
 
 async function refreshHeader() {

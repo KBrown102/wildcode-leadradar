@@ -12,4 +12,10 @@ contextBridge.exposeInMainWorld('lrShell', {
     ipcRenderer.on('shell:maximize-changed', listener);
     return () => ipcRenderer.removeListener('shell:maximize-changed', listener);
   },
+  // 托盘菜单指令：{ type:'go', view:'v8' } 或 { type:'sync' }
+  onTrayCommand: (cb) => {
+    const listener = (_e, cmd) => cb(cmd || {});
+    ipcRenderer.on('tray:command', listener);
+    return () => ipcRenderer.removeListener('tray:command', listener);
+  },
 });

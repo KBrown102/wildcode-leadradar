@@ -4,7 +4,7 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 
 把获客流程做成能本地跑的桌面工作台：多源接入 → 消息泵 → AI 需求识别 → 线索收件箱 → 人工触达 → 每日简报；另带「平台搜索」屏，继承获客雷达 1.0 / 2.0 的平台扫描器、扩词、打分与开场白。数据全部存在本机，不上传。
 
-- 桌面壳：Electron 45.8.2（无边框窗口、自绘窗口按钮；内置本地 HTTP 服务，端口 47890 起）
+- 桌面壳：Electron 45.8.2（无边框窗口、自绘窗口按钮、右下角系统托盘；内置本地 HTTP 服务，端口 47890 起）
 - 后端：Node（无第三方依赖，`node:sqlite` 读抖音群消息库）
 - 前端：原生 HTML/CSS/JS，无构建步骤
 - 版本：3.0.0
@@ -13,13 +13,29 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 
 | 方式 | 操作 | 说明 |
 | --- | --- | --- |
-| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.0.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；关窗即退出并停掉本地服务 |
+| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.0.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；**点关闭会收进右下角托盘**，同步与消息泵继续后台跑，从托盘菜单退出 |
 | 便携版 | 直接双击 `WildCode-LeadRadar-3.0.0-portable.exe` | 免安装；首次启动会自解压，比安装版慢一点 |
 | 源码 · 桌面窗口 | 双击 `启动获客雷达.bat` | 需要目录里有 `node_modules\electron\dist\electron.exe`；窗口标题「WildCode 获客雷达」 |
 | 源码 · 浏览器模式 | 双击 `浏览器方式启动.bat` | 起本地服务，就绪后自动用默认浏览器打开 `http://127.0.0.1:47890` |
 | 源码 · 命令行 | `npm install` 后 `npm start` / `node server/index.mjs` | 调试用；`npm start` 走 Electron |
 
 同一时间只允许一个桌面窗口实例；再次双击会把已开的窗口提到前面。打包版和源码版的数据目录相互独立（见「数据与隐私」）。
+
+### 右下角托盘与后台运行
+
+桌面窗口运行时右下角托盘有一个雷达图标（专用简化版：金色雷达环 + 珊瑚扫描扇面，去掉底板和花括号，16px 下也能看清；源文件 `assets/tray.svg`，成品 `assets/tray.ico` 内含 16–64 多尺寸 + `assets/tray_32.png`）。
+
+- **单击托盘图标**：窗口开着且在最前 → 收进托盘；否则 → 把窗口调出来并聚焦。
+- **点窗口的关闭按钮 / Alt+F4**：默认收进托盘，不退出，本地服务和消息泵继续跑；首次收起会弹一次系统气泡提示。
+- **右键托盘菜单**：
+  - 显示主窗口 / 隐藏到托盘（按当前状态变）
+  - 打开页面 → 总览 / 多源接入 / 平台搜索 / 消息泵 / AI 需求识别 / 线索收件箱 / 人工触达 / 每日简报 / 环境与工具（点了自动显示窗口并跳过去）
+  - 立即同步抖音群
+  - 关闭窗口时最小化到托盘（勾选开关，默认开；取消后点关闭就是直接退出，保存在数据目录 `tray.json`）
+  - 开机自动启动（勾选开关；安装版和便携版可用，源码 `npm start` 状态下灰掉，因为注册的是 electron.exe）
+  - 退出 WildCode 获客雷达（真正停掉服务和托盘）
+- **悬停提示**：显示 `WildCode 获客雷达 · 线索 N · 候选 N · 消息 N`，每 30 秒从 `/api/overview` 刷新一次，正在同步时追加「正在同步」。
+- Windows 11 默认会把新应用的托盘图标收进 `^` 溢出区，想让它直接常驻任务栏，在「设置 → 个性化 → 任务栏 → 其他系统托盘图标」里把 WildCode 获客雷达打开即可。
 
 ## 九个屏分别干什么
 
@@ -109,10 +125,10 @@ wildcode-leadradar\
 ├─ 浏览器方式启动.bat      浏览器模式启动
 ├─ 打版.bat                打安装版 + 便携版（GBK + CRLF）
 ├─ electron-builder.json   打包配置（nsis + portable，x64）
-├─ main.js                 Electron 主进程（无边框窗口、窗口 IPC、起服务，AUMID com.wildcode.leadradar）
-├─ preload.js              只暴露窗口控制 lrShell（contextBridge）
+├─ main.js                 Electron 主进程（无边框窗口、托盘与托盘菜单、窗口 IPC、起服务，AUMID com.wildcode.leadradar）
+├─ preload.js              只暴露窗口控制与托盘指令回调 lrShell（contextBridge）
 ├─ package.json
-├─ assets\                 图标源图与成品：app_icon.svg / app_icon_1024|512|256.png / app.ico / icon_sizes_preview.png
+├─ assets\                 图标源图与成品：app_icon.svg / app_icon_1024|512|256.png / app.ico / icon_sizes_preview.png；托盘专用 tray.svg / tray.ico / tray_32.png
 ├─ server\
 │  ├─ index.mjs            HTTP 接口 + 静态资源 + 定时同步
 │  ├─ store.mjs            data/ 读写、线索状态机、统计

@@ -1,7 +1,8 @@
 // WildCode 获客雷达 (WildCodeLeadRadar) · Electron 桌面壳
 // 启动本地 HTTP 服务（server/index.mjs），再用一个无边框窗口加载它。
 // 窗口壳参照 wildcode-wallpaper：frame:false + 自绘窗口按钮（preload 走 IPC），底色跟主题走。
-const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require('electron');
+// 右下角系统托盘（参照 WildCode 桌面壁纸 / 工具箱）：关窗收进托盘继续后台跑，托盘菜单可直达各屏、立即同步、开关开机自启、退出。
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell, dialog, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -10,20 +11,39 @@ const ROOT = __dirname; // 打包后是 resources/app（asar 关闭，保持真�
 // 开发时数据放项目 data/；打包后安装目录只读，数据改放用户目录（%APPDATA%\WildCode 获客雷达\data）
 const DATA_DIR = app.isPackaged ? path.join(app.getPath('userData'), 'data') : path.join(ROOT, 'data');
 const DEFAULT_BG = '#121316'; // 岩灰主题底色，避免加载时白屏
+const APP_TITLE = 'WildCode 获客雷达';
+const TRAY_PREFS_FILE = path.join(DATA_DIR, 'tray.json');
+const TRAY_VIEWS = [
+  { id: 'v0', label: '总览' },
+  { id: 'v1', label: '多源接入' },
+  { id: 'v8', label: '平台搜索' },
+  { id: 'v2', label: '消息泵' },
+  { id: 'v3', label: 'AI 需求识别' },
+  { id: 'v4', label: '线索收件箱' },
+  { id: 'v5', label: '人工触达' },
+  { id: 'v6', label: '每日简报' },
+  { id: 'v7', label: '环境与工具' },
+];
+
 let win = null;
 let appServer = null;
+let serverUrl = '';
+let isQuitting = false;
+let tray = null;
+let trayMenu = null;
+let trayStatsTimer = null;
+let trayHintShown = false;
+let trayPrefs = { closeToTray: true }; // 关窗时收进托盘（默认开）；托盘菜单里可关
 
 // 只允许一个工作台实例在跑
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-  });
+  app.on('second-instance', () => { showMainWindow(); });
 }
 
 app.setAppUserModelId('com.wildcode.leadradar');
-app.setName('WildCode 获客雷达');
+app.setName(APP_TITLE);
 
 async function startServer() {
   const mod = await import(pathToFileURL(path.join(ROOT, 'server', 'index.mjs')).href);
@@ -54,6 +74,156 @@ function registerShellIpc() {
   ipcMain.handle('shell:is-maximized', () => !!win?.isMaximized());
 }
 
+// ================= 托盘 =================
+function loadTrayPrefs() {
+  try {
+    const j = JSON.parse(fs.readFileSync(TRAY_PREFS_FILE, 'utf8'));
+    trayPrefs.closeToTray = j.closeToTray !== false;
+  } catch { trayPrefs.closeToTray = true; }
+}
+function saveTrayPrefs() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(TRAY_PREFS_FILE, JSON.stringify({ closeToTray: trayPrefs.closeToTray !== false }, null, 2));
+  } catch (e) { console.warn('save tray prefs failed', e); }
+}
+
+function isWinShown() {
+  return !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized());
+}
+function showMainWindow() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  rebuildTrayMenu();
+}
+function hideMainWindow() {
+  if (!win || win.isDestroyed()) return;
+  win.hide();
+  if (process.platform === 'win32' && tray && !trayHintShown) {
+    trayHintShown = true;
+    try {
+      tray.displayBalloon({
+        iconType: 'info',
+        title: 'WildCode 获客雷达仍在后台运行',
+        content: '窗口已收进右下角托盘，同步、扫描和消息泵会继续跑。单击托盘图标恢复窗口，右键托盘图标可退出。',
+      });
+    } catch {}
+  }
+  rebuildTrayMenu();
+}
+function toggleMainWindow() {
+  if (isWinShown() && win.isFocused()) hideMainWindow();
+  else showMainWindow();
+}
+function quitApp() {
+  isQuitting = true;
+  app.quit();
+}
+
+function sendTrayCommand(cmd) {
+  showMainWindow();
+  if (!win || win.isDestroyed()) return;
+  const wc = win.webContents;
+  if (wc.isLoading()) wc.once('did-finish-load', () => { if (win && !win.isDestroyed()) wc.send('tray:command', cmd); });
+  else wc.send('tray:command', cmd);
+}
+
+// 开机自启：安装版用自身 exe；便携版用 electron-builder 提供的原始 exe 路径；源码开发态不可用
+function autostartTarget() {
+  if (process.env.PORTABLE_EXECUTABLE_FILE) return { path: process.env.PORTABLE_EXECUTABLE_FILE, args: [] };
+  if (app.isPackaged) return { path: app.getPath('exe'), args: [] };
+  return null;
+}
+function getAutostartState() {
+  const t = autostartTarget();
+  if (!t) return false;
+  try { return !!app.getLoginItemSettings({ path: t.path, args: t.args }).openAtLogin; } catch { return false; }
+}
+function setAutostart(on) {
+  const t = autostartTarget();
+  if (!t) return;
+  try {
+    app.setLoginItemSettings({ openAtLogin: !!on, path: t.path, args: t.args, name: 'WildCodeLeadRadar' });
+  } catch (e) { console.warn('set autostart failed', e); }
+}
+
+function createTrayIcon() {
+  const candidates = process.platform === 'win32'
+    ? ['tray.ico', 'app.ico', 'tray_32.png', 'app_icon_256.png']
+    : ['tray_32.png', 'app_icon_256.png', 'app.ico'];
+  for (const name of candidates) {
+    const p = path.join(ROOT, 'assets', name);
+    if (!fs.existsSync(p)) continue;
+    try {
+      const img = nativeImage.createFromPath(p);
+      if (!img.isEmpty()) return img;
+    } catch {}
+  }
+  return null;
+}
+
+function rebuildTrayMenu() {
+  if (!tray) return;
+  const shown = isWinShown();
+  const auto = getAutostartState();
+  trayMenu = Menu.buildFromTemplate([
+    { label: shown ? '隐藏到托盘' : '显示主窗口', click: () => (isWinShown() ? hideMainWindow() : showMainWindow()) },
+    { type: 'separator' },
+    { label: '打开页面', submenu: TRAY_VIEWS.map(v => ({ label: v.label, click: () => sendTrayCommand({ type: 'go', view: v.id }) })) },
+    { label: '立即同步抖音群', click: () => sendTrayCommand({ type: 'sync' }) },
+    { type: 'separator' },
+    {
+      label: '关闭窗口时最小化到托盘', type: 'checkbox', checked: trayPrefs.closeToTray !== false,
+      click: (item) => { trayPrefs.closeToTray = !!item.checked; saveTrayPrefs(); rebuildTrayMenu(); },
+    },
+    {
+      label: '开机自动启动', type: 'checkbox', checked: auto, enabled: !!autostartTarget(),
+      click: (item) => { setAutostart(item.checked); rebuildTrayMenu(); },
+    },
+    { type: 'separator' },
+    { label: `退出 ${APP_TITLE}`, click: () => quitApp() },
+  ]);
+  tray.setContextMenu(trayMenu);
+}
+
+async function refreshTrayStats() {
+  if (!tray || !serverUrl) return;
+  try {
+    const r = await fetch(serverUrl + '/api/overview');
+    if (!r.ok) return;
+    const o = await r.json();
+    const s = o.stats || {};
+    const parts = [`线索 ${s.leads ?? 0}`, `候选 ${s.candidate ?? 0}`, `消息 ${s.raw ?? 0}`];
+    if (o.bg && o.bg.syncing) parts.push('正在同步');
+    tray.setToolTip(`${APP_TITLE} · ${parts.join(' · ')}`);
+  } catch {}
+}
+
+function createTray() {
+  if (tray) return;
+  try {
+    const icon = createTrayIcon();
+    if (!icon) { console.warn('tray icon missing'); return; }
+    tray = new Tray(icon);
+    tray.setToolTip(APP_TITLE);
+    tray.on('click', () => toggleMainWindow());
+    tray.on('right-click', () => rebuildTrayMenu());
+    rebuildTrayMenu();
+    refreshTrayStats();
+    trayStatsTimer = setInterval(refreshTrayStats, 30000);
+  } catch (e) {
+    console.warn('create tray failed', e);
+    tray = null;
+  }
+}
+
+function destroyTray() {
+  if (trayStatsTimer) { clearInterval(trayStatsTimer); trayStatsTimer = null; }
+  if (tray) { try { tray.destroy(); } catch {} tray = null; }
+}
+
 function createWindow(url) {
   win = new BrowserWindow({
     width: 1380,
@@ -61,7 +231,7 @@ function createWindow(url) {
     minWidth: 1100,
     minHeight: 680,
     backgroundColor: DEFAULT_BG,
-    title: 'WildCode 获客雷达',
+    title: APP_TITLE,
     autoHideMenuBar: true,
     frame: false,
     maximizable: true,
@@ -79,7 +249,23 @@ function createWindow(url) {
     },
   });
   Menu.setApplicationMenu(null);
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { win.show(); rebuildTrayMenu(); });
+
+  // 点 X / Alt+F4：默认收进托盘（不退出，服务继续跑）；托盘菜单里关掉这个选项后才是真退出
+  win.on('close', (e) => {
+    if (isQuitting) return;
+    if (tray && trayPrefs.closeToTray !== false) {
+      e.preventDefault();
+      hideMainWindow();
+    }
+  });
+
+  // 窗口显隐/最小化变化时同步托盘菜单首项文案
+  const syncTrayMenu = () => rebuildTrayMenu();
+  win.on('show', syncTrayMenu);
+  win.on('hide', syncTrayMenu);
+  win.on('minimize', syncTrayMenu);
+  win.on('restore', syncTrayMenu);
 
   // 最大化状态推给渲染层，顶栏按钮据此切换图标
   win.on('maximize', () => win?.webContents.send('shell:maximize-changed', true));
@@ -116,7 +302,7 @@ function createWindow(url) {
         fs.writeFileSync(process.env.LR_SHOT, img.toPNG());
         console.log('shot saved:', process.env.LR_SHOT);
       } catch (e) { console.error('shot failed', e); }
-      app.quit();
+      quitApp();
     });
   }
 }
@@ -124,14 +310,19 @@ function createWindow(url) {
 app.whenReady().then(async () => {
   try {
     registerShellIpc();
+    loadTrayPrefs();
     const info = await startServer();
+    serverUrl = info.url;
     createWindow(info.url);
+    createTray();
   } catch (e) {
     dialog.showErrorBox('WildCode 获客雷达 启动失败', String(e && e.stack || e));
     app.quit();
   }
 });
 
+app.on('before-quit', () => { isQuitting = true; });
+app.on('will-quit', () => { destroyTray(); });
 app.on('window-all-closed', () => {
   try { if (appServer) appServer.stop(); } catch {}
   app.quit();
