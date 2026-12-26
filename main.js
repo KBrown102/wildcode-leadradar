@@ -23,6 +23,7 @@ const TRAY_VIEWS = [
   { id: 'v5', label: '人工触达' },
   { id: 'v6', label: '每日简报' },
   { id: 'v7', label: '环境与工具' },
+  { id: 'v9', label: '设置' },
 ];
 
 let win = null;

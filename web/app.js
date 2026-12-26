@@ -184,7 +184,7 @@ function initShell() {
   if (sh.onMaximizeChange) sh.onMaximizeChange(setMax);
   // 托盘菜单：直达各屏 / 立即同步抖音群（主进程先把窗口显示出来再发指令）
   if (sh.onTrayCommand) sh.onTrayCommand((cmd) => {
-    if (cmd.type === 'go' && /^v[0-8]$/.test(cmd.view)) switchView(cmd.view);
+    if (cmd.type === 'go' && /^v[0-9]$/.test(cmd.view)) switchView(cmd.view);
     else if (cmd.type === 'sync') LR.sync('douyin');
   });
 }
@@ -201,7 +201,7 @@ async function refreshHeader() {
   } catch (e) { console.warn('refreshHeader', e); }
 }
 
-const renderers = { v0: renderOverview, v1: renderSources, v2: renderPump, v3: renderAi, v4: renderInbox, v5: renderTouch, v6: renderReport, v8: renderWebscan, v7: renderEnv };
+const renderers = { v0: renderOverview, v1: renderSources, v2: renderPump, v3: renderAi, v4: renderInbox, v5: renderTouch, v6: renderReport, v8: renderWebscan, v7: renderEnv, v9: renderSet };
 async function render(v) {
   const el = $('#' + v); S.el[v] = el;
   try {
@@ -226,7 +226,7 @@ async function renderOverview(el) {
     verdict = '还没有消息进来：去「① 多源接入」点「立即同步抖音群」。同步前需要 DouyinDataReview 装好并登录、开着「接收聊天」（没开着也能读它已经落盘的群消息）。';
   } else {
     verdict = `已扫描 ${num(st.raw)} 条群消息，规则粗筛留下 ${num(st.candidate)} 条候选；当前硬需求 ${st.hardLive} 条、软信号 ${st.softLive} 条，还没私聊的 ${st.states.new || 0} 条，跟进中 ${st.following} 条。` +
-      (o.settings.llmEnabled ? ' 判定引擎：模型。' : ' 判定引擎：启发式规则（在「环境与工具」填模型 Key 可换成 LLM 判定）。') +
+      (o.settings.llmEnabled ? ' 判定引擎：模型。' : ' 判定引擎：启发式规则（在「设置」里填模型 Key 可换成 LLM 判定）。') +
       (dy.running ? ' 抖音采集器运行中，新消息会实时落库。' : ' 抖音采集器没在运行，当前展示的是已落盘数据。');
   }
 
@@ -613,7 +613,7 @@ async function renderAi(el) {
   <div class="vtitle"><h2>AI 需求识别</h2><span>对粗筛留下的候选逐条判：硬需求 / 软信号 / 噪声、置信度、预算时间联系方式、一句概括和开场白</span></div>
   <div class="card pad" style="margin-bottom:12px">
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <div>${llm.enabled ? `<span class="badge b-ok">模型判定已启用</span> <b>${esc(llm.model)}</b> <span style="font-size:12px;color:var(--muted)">${esc(llm.baseUrl)}</span>` : '<span class="badge b-warn">当前未启用模型</span> <span style="font-size:12.5px;color:var(--muted)">正在用内置启发式规则打分（能分档、能抽预算/时间，但不理解语境）。到「环境与工具 → 模型配置」填一个 OpenAI 兼容接口并勾选启用，就能用模型判。</span>'}</div>
+      <div>${llm.enabled ? `<span class="badge b-ok">模型判定已启用</span> <b>${esc(llm.model)}</b> <span style="font-size:12px;color:var(--muted)">${esc(llm.baseUrl)}</span>` : '<span class="badge b-warn">当前未启用模型</span> <span style="font-size:12.5px;color:var(--muted)">正在用内置启发式规则打分（能分档、能抽预算/时间，但不理解语境）。到「设置 → 模型配置」填一个 OpenAI 兼容接口并勾选启用，就能用模型判。</span>'}</div>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <span style="font-size:12px;color:var(--muted)">本次最多</span><input class="input" id="aiLimit" type="number" min="1" max="200" value="${A.limit}" style="width:70px">
         <button class="btn sm acc" id="btnAiLlm" ${llm.enabled ? '' : 'disabled title="先启用模型"'}>${I.play} 用模型判定</button>
@@ -905,55 +905,11 @@ async function renderReport(el) {
 async function renderEnv(el) {
   const [env, st] = await Promise.all([api('/api/env'), api('/api/settings')]);
   S.env = env; S.settings = st.settings;
-  const s = st.settings, llm = s.llm, dy = env.douyin, wx = env.wechat, qq = env.qq;
+  const s = st.settings, dy = env.douyin, wx = env.wechat, qq = env.qq;
   const chk = env.checks;
 
-  // 外观：服务端存的是已保存值；LRTheme.current() 是当前预览值（点主题卡 / 改色会立刻套上）
-  const ap = s.appearance || {};
-  const savedLook = { theme: LRTheme.normalizeThemeId(ap.theme || LRTheme.DEFAULT_THEME), accent: LRTheme.isValidHex(ap.accent) ? ap.accent : '', uiMode: LRTheme.normalizeUiMode(ap.uiMode) };
-  const look = LRTheme.current();
-  const lookDirty = look.themeId !== savedLook.theme || (look.accent || '') !== savedLook.accent || look.uiMode !== savedLook.uiMode;
-  const lookAccent = LRTheme.resolveAccent(look.themeId, look.accent);
-
   el.innerHTML = `
-  <div class="vtitle"><h2>环境与工具</h2><span>缺什么环境、缺什么工具都在这里看和装；界面外观、模型、阈值也都在这一页配</span></div>
-
-  <div class="envsec">
-    <h3>外观 <small>五套主题沿用 WildCode 壁纸的配色，每套自带一张背景素材；改强调色会当场预览</small></h3>
-    <div class="card pad">
-      <div class="themegrid" id="themeGrid">
-        ${LRTheme.THEMES.map(t => {
-          const acc = (t.id === look.themeId && look.accent) ? look.accent : t.accent;
-          return `<button class="themecard ${t.id === look.themeId ? 'on' : ''}" data-theme="${t.id}" title="${t.label}">
-            <div class="shot" style="background-image:url('/themes/${t.backdrop}')"><div class="mini" style="background:${t.base}"><i style="background:${acc}"></i></div></div>
-            <div class="info"><b>${t.label}</b>${t.id === look.themeId ? '<small>当前</small>' : ''}<em style="margin-left:auto;background:${acc}"></em></div>
-          </button>`;
-        }).join('')}
-      </div>
-      <div class="modelabel">界面模式 <small>两种模式共用同一套主题与配色，只换排版密度和装饰层；侧栏底部也有快捷切换</small></div>
-      <div class="modegrid" id="modeGrid">
-        <button class="modecard ${look.uiMode === 'std' ? 'on' : ''}" data-uimode="std" title="工作台模式">
-          <div class="mshot std"><i class="ms-side"></i><i class="ms-card a"></i><i class="ms-card b"></i><i class="ms-card c"></i></div>
-          <div class="info"><b>工作台模式</b><small>日常用：安静、留白多、适合长时间看数据</small></div>
-          ${look.uiMode === 'std' ? '<span class="badge b-info">当前</span>' : ''}
-        </button>
-        <button class="modecard ${look.uiMode === 'hud' ? 'on' : ''}" data-uimode="hud" title="HUD 指挥舱模式">
-          <div class="mshot hud"><i class="ms-side"></i><i class="ms-ring"></i><i class="ms-line l1"></i><i class="ms-line l2"></i><i class="ms-line l3"></i><i class="ms-line l4"></i></div>
-          <div class="info"><b>HUD 指挥舱模式</b><small>演示/投屏用：深色网格、四角括号、等宽数字、卡片加边角标记</small></div>
-          ${look.uiMode === 'hud' ? '<span class="badge b-info">当前</span>' : ''}
-        </button>
-      </div>
-      <div class="formrow" style="margin-top:12px">
-        <span style="font-size:12.3px;color:var(--muted)">强调色</span>
-        <input type="color" class="colorpick" id="accentPick" value="${lookAccent}" title="自定义强调色">
-        <span class="accent-chip" id="accentChip">${lookAccent.toUpperCase()}${look.accent ? '' : ' · 跟随主题'}</span>
-        <button class="btn sm" id="btnAccentReset" ${look.accent ? '' : 'disabled'}>跟随主题</button>
-        <span style="font-size:11.5px;color:${lookDirty ? 'var(--color-brand-light)' : 'var(--muted)'};margin-left:auto">${lookDirty ? '外观已改动，还没保存' : '已保存'}</span>
-        <button class="btn sm acc" id="btnSaveLook">保存外观</button>
-      </div>
-      <div style="font-size:11.5px;color:var(--muted);margin-top:7px">点主题卡、模式卡或改强调色只会立刻预览；点「保存外观」写进 data/settings.json，下次打开还是这套（浏览器方式打开也一样）。</div>
-    </div>
-  </div>
+  <div class="vtitle"><h2>环境与工具</h2><span>缺什么环境、缺什么工具都在这里看和装；界面外观、模型、阈值去「设置」</span></div>
 
   <div class="envsec">
     <h3>运行环境检查 <small>Electron ${esc(env.runtime.electron || '浏览器模式')} · Node ${esc(env.runtime.node)} · Chrome ${esc(env.runtime.chrome)} · ${esc(env.runtime.platform)}/${esc(env.runtime.arch)}</small></h3>
@@ -1068,48 +1024,6 @@ async function renderEnv(el) {
   </div>
 
   <div class="envsec">
-    <h3>模型配置 <small>OpenAI 兼容接口：DeepSeek / 通义 / 火山方舟 / 本地 Ollama 都可以；不填就继续用启发式规则</small></h3>
-    <div class="card pad">
-      <div class="formrow" style="margin-bottom:8px">
-        <span style="font-size:12.5px;color:var(--muted)">快捷填充：</span>
-        <button class="btn sm" data-preset="deepseek">DeepSeek</button>
-        <button class="btn sm" data-preset="dashscope">通义千问</button>
-        <button class="btn sm" data-preset="ark">火山方舟</button>
-        <button class="btn sm" data-preset="ollama">本地 Ollama</button>
-      </div>
-      <div class="formgrid">
-        <label>启用模型判定</label><div><label style="display:inline-flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="llmEnabled" ${llm.enabled ? 'checked' : ''}> 同步后自动用模型判定新候选（每次最多 maxPerRun 条）</label></div>
-        <label>接口地址 baseUrl</label><div><input class="input" id="llmBaseUrl" value="${esc(llm.baseUrl)}" style="width:100%"></div>
-        <label>模型名</label><div><input class="input" id="llmModel" value="${esc(llm.model)}" style="width:100%"></div>
-        <label>API Key</label><div><input class="input" id="llmKey" type="password" value="${esc(llm.apiKey)}" placeholder="sk-…（只存在本机 data/settings.json）" style="width:100%"></div>
-        <label>单次最多判定</label><div class="formrow"><input class="input" id="llmMax" type="number" min="1" max="200" value="${llm.maxPerRun}" style="width:80px"><span style="font-size:12px;color:var(--muted)">条 / 次</span><span style="font-size:12px;color:var(--muted);margin-left:10px">超时</span><input class="input" id="llmTimeout" type="number" min="5" max="180" value="${llm.timeoutSec}" style="width:70px"><span style="font-size:12px;color:var(--muted)">秒</span></div>
-      </div>
-      <div class="actrow">
-        <button class="btn sm acc" id="btnSaveLlm">保存模型配置</button>
-        <button class="btn sm" id="btnTestLlm">测试连接</button>
-        <span id="llmTestOut" style="font-size:12.5px"></span>
-      </div>
-      <div style="font-size:11.5px;color:var(--muted);margin-top:6px">判定规则写在提示词里：≥${s.hardThreshold} 硬需求 · ${s.softThreshold}–${s.hardThreshold} 软信号 · &lt;${s.softThreshold} 噪声。Key 只保存在本机 data/settings.json，不会上传到别处（除了你自己填的模型接口）。</div>
-    </div>
-  </div>
-
-  <div class="envsec">
-    <h3>通用设置</h3>
-    <div class="card pad">
-      <div class="formgrid">
-        <label>回溯天数</label><div class="formrow"><input class="input" id="setScanDays" type="number" min="1" max="365" value="${s.scanDays}" style="width:80px"><span style="font-size:12px;color:var(--muted)">每次同步读取最近 N 天的群消息</span></div>
-        <label>硬需求阈值</label><div class="formrow"><input class="input" id="setHard" type="number" step="0.05" min="0.35" max="0.95" value="${s.hardThreshold}" style="width:90px"><span style="font-size:12px;color:var(--muted)">≥ 这个分数算硬需求</span></div>
-        <label>软信号阈值</label><div class="formrow"><input class="input" id="setSoft" type="number" step="0.05" min="0.1" max="0.9" value="${s.softThreshold}" style="width:90px"><span style="font-size:12px;color:var(--muted)">≥ 这个分数进收件箱（软信号）</span></div>
-        <label>自动同步</label><div class="formrow"><input type="checkbox" id="setAutoSync" ${s.autoSync ? 'checked' : ''}><span style="font-size:12px;color:var(--muted)">工作台开着时每</span><input class="input" id="setInterval" type="number" min="1" max="240" value="${s.syncIntervalMin}" style="width:70px"><span style="font-size:12px;color:var(--muted)">分钟同步一次</span></div>
-        <label>同步后自动 AI</label><div class="formrow"><input type="checkbox" id="setAutoAi" ${s.autoAi ? 'checked' : ''}><span style="font-size:12px;color:var(--muted)">仅在启用模型时生效</span></div>
-        <label>群监控关键词</label><div><input class="input" id="setRoomKw" value="${esc(s.roomKeyword)}" style="width:100%"></div>
-        <div class="hint">新发现的群：群名命中这个正则就自动加入监听（大小写不敏感，用 | 分隔），可以随时在 ① 多源接入 手动暂停/恢复。</div>
-      </div>
-      <div class="actrow"><button class="btn sm acc" id="btnSaveGeneral">保存通用设置</button><span style="font-size:12px;color:var(--muted)">改阈值会立刻按新阈值重算已有候选的分档</span></div>
-    </div>
-  </div>
-
-  <div class="envsec">
     <h3>目录</h3>
     <div class="card pad" style="font-size:12.5px;color:var(--muted)">
       <div class="kv"><span>程序目录</span><b>${esc(env.paths.root)}</b></div>
@@ -1121,36 +1035,6 @@ async function renderEnv(el) {
 
   // ---- 绑定 ----
   const B = (id) => document.getElementById(id);
-
-  // 外观：点主题卡 / 改强调色立即预览（不落盘），点「保存外观」才写进 settings.json
-  el.querySelectorAll('.themecard').forEach(c => c.addEventListener('click', () => {
-    const now = LRTheme.current();
-    LRTheme.apply(c.dataset.theme, now.accent, now.uiMode);
-    renderEnv(el);
-  }));
-  el.querySelectorAll('#modeGrid .modecard').forEach(c => c.addEventListener('click', () => {
-    const now = LRTheme.current();
-    LRTheme.apply(now.themeId, now.accent, c.dataset.uimode);
-    renderEnv(el);
-  }));
-  const accentPick = B('accentPick');
-  accentPick.addEventListener('input', () => {
-    const now = LRTheme.current();
-    LRTheme.apply(now.themeId, accentPick.value, now.uiMode);
-    const chip = B('accentChip'); if (chip) chip.textContent = accentPick.value.toUpperCase();
-  });
-  accentPick.addEventListener('change', () => renderEnv(el));
-  B('btnAccentReset').addEventListener('click', () => { const now = LRTheme.current(); LRTheme.apply(now.themeId, '', now.uiMode); renderEnv(el); });
-  B('btnSaveLook').addEventListener('click', async () => {
-    const now = LRTheme.current();
-    try {
-      const r = await api('/api/settings', { method: 'POST', body: { appearance: { theme: now.themeId, accent: now.accent || '', uiMode: now.uiMode } } });
-      S.settings = r.settings;
-      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: now.themeId, accent: now.accent || '', uiMode: now.uiMode })); } catch {}
-      syncUiSwitch();
-      toast('外观已保存'); renderEnv(el);
-    } catch (e) { toast(e.message); }
-  });
 
   B('btnRecheckEnv').addEventListener('click', async () => { toast('重新检测中…'); await reRender(); });
   const attachTask = (areaId, taskId, onDone) => {
@@ -1235,6 +1119,136 @@ async function renderEnv(el) {
       attachTask('scrTaskArea', r.taskId, async () => { await renderEnv(el); });
     } catch (e) { toast(e.message); }
   });
+}
+
+// ================= ⑨ 设置 =================
+async function renderSet(el) {
+  const st = await api('/api/settings');
+  S.settings = st.settings;
+  const s = st.settings, llm = s.llm;
+
+  // 外观：服务端存的是已保存值；LRTheme.current() 是当前预览值（点主题卡 / 改色会立刻套上）
+  const ap = s.appearance || {};
+  const savedLook = { theme: LRTheme.normalizeThemeId(ap.theme || LRTheme.DEFAULT_THEME), accent: LRTheme.isValidHex(ap.accent) ? ap.accent : '', uiMode: LRTheme.normalizeUiMode(ap.uiMode) };
+  const look = LRTheme.current();
+  const lookDirty = look.themeId !== savedLook.theme || (look.accent || '') !== savedLook.accent || look.uiMode !== savedLook.uiMode;
+  const lookAccent = LRTheme.resolveAccent(look.themeId, look.accent);
+
+  el.innerHTML = `
+  <div class="vtitle"><h2>设置</h2><span>界面外观、模型接口、判定阈值与同步节奏都在这一页配；环境检测与工具安装去「环境与工具」</span></div>
+
+  <div class="envsec">
+    <h3>外观 <small>五套主题沿用 WildCode 壁纸的配色，每套自带一张背景素材；改强调色会当场预览</small></h3>
+    <div class="card pad">
+      <div class="themegrid" id="themeGrid">
+        ${LRTheme.THEMES.map(t => {
+          const acc = (t.id === look.themeId && look.accent) ? look.accent : t.accent;
+          return `<button class="themecard ${t.id === look.themeId ? 'on' : ''}" data-theme="${t.id}" title="${t.label}">
+            <div class="shot" style="background-image:url('/themes/${t.backdrop}')"><div class="mini" style="background:${t.base}"><i style="background:${acc}"></i></div></div>
+            <div class="info"><b>${t.label}</b>${t.id === look.themeId ? '<small>当前</small>' : ''}<em style="margin-left:auto;background:${acc}"></em></div>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="modelabel">界面模式 <small>两种模式共用同一套主题与配色，只换排版密度和装饰层；侧栏底部也有快捷切换</small></div>
+      <div class="modegrid" id="modeGrid">
+        <button class="modecard ${look.uiMode === 'std' ? 'on' : ''}" data-uimode="std" title="工作台模式">
+          <div class="mshot std"><i class="ms-side"></i><i class="ms-card a"></i><i class="ms-card b"></i><i class="ms-card c"></i></div>
+          <div class="info"><b>工作台模式</b><small>日常用：安静、留白多、适合长时间看数据</small></div>
+          ${look.uiMode === 'std' ? '<span class="badge b-info">当前</span>' : ''}
+        </button>
+        <button class="modecard ${look.uiMode === 'hud' ? 'on' : ''}" data-uimode="hud" title="HUD 指挥舱模式">
+          <div class="mshot hud"><i class="ms-side"></i><i class="ms-ring"></i><i class="ms-line l1"></i><i class="ms-line l2"></i><i class="ms-line l3"></i><i class="ms-line l4"></i></div>
+          <div class="info"><b>HUD 指挥舱模式</b><small>演示/投屏用：深色网格、四角括号、等宽数字、卡片加边角标记</small></div>
+          ${look.uiMode === 'hud' ? '<span class="badge b-info">当前</span>' : ''}
+        </button>
+      </div>
+      <div class="formrow" style="margin-top:12px">
+        <span style="font-size:12.3px;color:var(--muted)">强调色</span>
+        <input type="color" class="colorpick" id="accentPick" value="${lookAccent}" title="自定义强调色">
+        <span class="accent-chip" id="accentChip">${lookAccent.toUpperCase()}${look.accent ? '' : ' · 跟随主题'}</span>
+        <button class="btn sm" id="btnAccentReset" ${look.accent ? '' : 'disabled'}>跟随主题</button>
+        <span style="font-size:11.5px;color:${lookDirty ? 'var(--color-brand-light)' : 'var(--muted)'};margin-left:auto">${lookDirty ? '外观已改动，还没保存' : '已保存'}</span>
+        <button class="btn sm acc" id="btnSaveLook">保存外观</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:7px">点主题卡、模式卡或改强调色只会立刻预览；点「保存外观」写进 data/settings.json，下次打开还是这套（浏览器方式打开也一样）。</div>
+    </div>
+  </div>
+
+  <div class="envsec">
+    <h3>模型配置 <small>OpenAI 兼容接口：DeepSeek / 通义 / 火山方舟 / 本地 Ollama 都可以；不填就继续用启发式规则</small></h3>
+    <div class="card pad">
+      <div class="formrow" style="margin-bottom:8px">
+        <span style="font-size:12.5px;color:var(--muted)">快捷填充：</span>
+        <button class="btn sm" data-preset="deepseek">DeepSeek</button>
+        <button class="btn sm" data-preset="dashscope">通义千问</button>
+        <button class="btn sm" data-preset="ark">火山方舟</button>
+        <button class="btn sm" data-preset="ollama">本地 Ollama</button>
+      </div>
+      <div class="formgrid">
+        <label>启用模型判定</label><div><label style="display:inline-flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="llmEnabled" ${llm.enabled ? 'checked' : ''}> 同步后自动用模型判定新候选（每次最多 maxPerRun 条）</label></div>
+        <label>接口地址 baseUrl</label><div><input class="input" id="llmBaseUrl" value="${esc(llm.baseUrl)}" style="width:100%"></div>
+        <label>模型名</label><div><input class="input" id="llmModel" value="${esc(llm.model)}" style="width:100%"></div>
+        <label>API Key</label><div><input class="input" id="llmKey" type="password" value="${esc(llm.apiKey)}" placeholder="sk-…（只存在本机 data/settings.json）" style="width:100%"></div>
+        <label>单次最多判定</label><div class="formrow"><input class="input" id="llmMax" type="number" min="1" max="200" value="${llm.maxPerRun}" style="width:80px"><span style="font-size:12px;color:var(--muted)">条 / 次</span><span style="font-size:12px;color:var(--muted);margin-left:10px">超时</span><input class="input" id="llmTimeout" type="number" min="5" max="180" value="${llm.timeoutSec}" style="width:70px"><span style="font-size:12px;color:var(--muted)">秒</span></div>
+      </div>
+      <div class="actrow">
+        <button class="btn sm acc" id="btnSaveLlm">保存模型配置</button>
+        <button class="btn sm" id="btnTestLlm">测试连接</button>
+        <span id="llmTestOut" style="font-size:12.5px"></span>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:6px">判定规则写在提示词里：≥${s.hardThreshold} 硬需求 · ${s.softThreshold}–${s.hardThreshold} 软信号 · &lt;${s.softThreshold} 噪声。Key 只保存在本机 data/settings.json，不会上传到别处（除了你自己填的模型接口）。</div>
+    </div>
+  </div>
+
+  <div class="envsec">
+    <h3>通用设置</h3>
+    <div class="card pad">
+      <div class="formgrid">
+        <label>回溯天数</label><div class="formrow"><input class="input" id="setScanDays" type="number" min="1" max="365" value="${s.scanDays}" style="width:80px"><span style="font-size:12px;color:var(--muted)">每次同步读取最近 N 天的群消息</span></div>
+        <label>硬需求阈值</label><div class="formrow"><input class="input" id="setHard" type="number" step="0.05" min="0.35" max="0.95" value="${s.hardThreshold}" style="width:90px"><span style="font-size:12px;color:var(--muted)">≥ 这个分数算硬需求</span></div>
+        <label>软信号阈值</label><div class="formrow"><input class="input" id="setSoft" type="number" step="0.05" min="0.1" max="0.9" value="${s.softThreshold}" style="width:90px"><span style="font-size:12px;color:var(--muted)">≥ 这个分数进收件箱（软信号）</span></div>
+        <label>自动同步</label><div class="formrow"><input type="checkbox" id="setAutoSync" ${s.autoSync ? 'checked' : ''}><span style="font-size:12px;color:var(--muted)">工作台开着时每</span><input class="input" id="setInterval" type="number" min="1" max="240" value="${s.syncIntervalMin}" style="width:70px"><span style="font-size:12px;color:var(--muted)">分钟同步一次</span></div>
+        <label>同步后自动 AI</label><div class="formrow"><input type="checkbox" id="setAutoAi" ${s.autoAi ? 'checked' : ''}><span style="font-size:12px;color:var(--muted)">仅在启用模型时生效</span></div>
+        <label>群监控关键词</label><div><input class="input" id="setRoomKw" value="${esc(s.roomKeyword)}" style="width:100%"></div>
+        <div class="hint">新发现的群：群名命中这个正则就自动加入监听（大小写不敏感，用 | 分隔），可以随时在 ① 多源接入 手动暂停/恢复。</div>
+      </div>
+      <div class="actrow"><button class="btn sm acc" id="btnSaveGeneral">保存通用设置</button><span style="font-size:12px;color:var(--muted)">改阈值会立刻按新阈值重算已有候选的分档</span></div>
+    </div>
+  </div>
+`;
+
+  // ---- 绑定 ----
+  const B = (id) => document.getElementById(id);
+
+  // 外观：点主题卡 / 改强调色立即预览（不落盘），点「保存外观」才写进 settings.json
+  el.querySelectorAll('.themecard').forEach(c => c.addEventListener('click', () => {
+    const now = LRTheme.current();
+    LRTheme.apply(c.dataset.theme, now.accent, now.uiMode);
+    renderSet(el);
+  }));
+  el.querySelectorAll('#modeGrid .modecard').forEach(c => c.addEventListener('click', () => {
+    const now = LRTheme.current();
+    LRTheme.apply(now.themeId, now.accent, c.dataset.uimode);
+    renderSet(el);
+  }));
+  const accentPick = B('accentPick');
+  accentPick.addEventListener('input', () => {
+    const now = LRTheme.current();
+    LRTheme.apply(now.themeId, accentPick.value, now.uiMode);
+    const chip = B('accentChip'); if (chip) chip.textContent = accentPick.value.toUpperCase();
+  });
+  accentPick.addEventListener('change', () => renderSet(el));
+  B('btnAccentReset').addEventListener('click', () => { const now = LRTheme.current(); LRTheme.apply(now.themeId, '', now.uiMode); renderSet(el); });
+  B('btnSaveLook').addEventListener('click', async () => {
+    const now = LRTheme.current();
+    try {
+      const r = await api('/api/settings', { method: 'POST', body: { appearance: { theme: now.themeId, accent: now.accent || '', uiMode: now.uiMode } } });
+      S.settings = r.settings;
+      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: now.themeId, accent: now.accent || '', uiMode: now.uiMode })); } catch {}
+      syncUiSwitch();
+      toast('外观已保存'); renderSet(el);
+    } catch (e) { toast(e.message); }
+  });
 
   // 模型配置
   const presets = {
@@ -1248,7 +1262,7 @@ async function renderEnv(el) {
   }));
   const collectLlm = () => ({ enabled: B('llmEnabled').checked, baseUrl: B('llmBaseUrl').value.trim(), model: B('llmModel').value.trim(), apiKey: B('llmKey').value.trim(), maxPerRun: Number(B('llmMax').value || 20), timeoutSec: Number(B('llmTimeout').value || 45) });
   B('btnSaveLlm').addEventListener('click', async () => {
-    try { await api('/api/settings', { method: 'POST', body: { llm: collectLlm() } }); toast('模型配置已保存'); await refreshHeader(); await renderEnv(el); } catch (e) { toast(e.message); }
+    try { await api('/api/settings', { method: 'POST', body: { llm: collectLlm() } }); toast('模型配置已保存'); await refreshHeader(); await renderSet(el); } catch (e) { toast(e.message); }
   });
   B('btnTestLlm').addEventListener('click', async () => {
     const out = B('llmTestOut'); out.textContent = '先保存再测试…';
@@ -1270,6 +1284,7 @@ async function renderEnv(el) {
     } catch (e) { toast(e.message); }
   });
 }
+
 
 // ================= ⑧ 平台搜索（获客雷达 1.0 / 2.0 合并） =================
 const WS_PF = {
@@ -1738,7 +1753,7 @@ window.LR = LR;
     syncUiSwitch();
     await refreshHeader();
     const hash = (location.hash || '').replace('#', '');
-    const start = /^v[0-8]$/.test(hash) ? hash : 'v0';
+    const start = /^v[0-9]$/.test(hash) ? hash : 'v0';
     S.view = start;
     $$('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === start));
     $$('.view').forEach(sec => sec.classList.toggle('on', sec.id === start));
