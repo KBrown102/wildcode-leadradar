@@ -22,8 +22,8 @@ export function defaultSettings() {
     reportHour: 9,
     roomKeyword: 'AI|coding|code|编程|开发|游戏|技术|vibe|skill|agent|智能|模型|python|unity|程序员|前端|后端|算法|提示词|接单|外包|独立游戏|制作人|ue5|unreal|blender',
     wechat: { mode: 'auto', weflowUrl: 'http://127.0.0.1:5031', baseUrl: 'http://127.0.0.1:5030', token: '' },
-    // 界面外观：主题 id（rock/sea/pine/sand/paper）+ 自定义强调色（空 = 跟随主题）+ 界面模式（std 工作台 / hud 指挥舱）
-    appearance: { theme: 'rock', accent: '', uiMode: 'std' },
+    // 界面外观：主题 id（rock/sea/pine/sand/paper）+ 自定义强调色（空 = 跟随主题）
+    appearance: { theme: 'rock', accent: '' },
   };
 }
 
@@ -59,9 +59,11 @@ export class Store {
     fs.mkdirSync(dataDir, { recursive: true });
 
     const s = readJson(path.join(dataDir, 'settings.json'), defaultSettings());
-    this.settings = mergeDeep(mergeDeep(defaultSettings(), s), {});
-    // 用深合并结果覆盖：settings.json 里没写的键取默认值
-    const merged = defaultSettings(); mergeDeep(merged, s); this.settings = merged;
+    // 已保存的值优先，settings.json 里没写的键用默认值补齐
+    const merged = mergeDeep(s && typeof s === 'object' && !Array.isArray(s) ? s : {}, defaultSettings());
+    this.settings = merged;
+    // 旧版本存过的界面模式字段已废弃，读到时顺手清掉
+    if (this.settings.appearance) delete this.settings.appearance.uiMode;
 
     this.sources = readJson(path.join(dataDir, 'sources.json'), {});
     if (!this.sources.douyin) this.sources.douyin = { watermarkSent: 0, watermarkId: '', lastSyncAt: null, rooms: {} };

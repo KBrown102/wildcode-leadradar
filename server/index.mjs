@@ -288,7 +288,6 @@ export function createApp({ rootDir, dataDir, port = 47890 } = {}) {
             const ac = String(a.accent).trim();
             s.appearance.accent = /^#[0-9a-fA-F]{6}$/.test(ac) ? ac : '';
           }
-          if (a.uiMode !== undefined && ['std', 'hud'].includes(a.uiMode)) s.appearance.uiMode = a.uiMode;
         }
         store.saveSettings();
         if (s.hardThreshold !== oldHard || s.softThreshold !== oldSoft) { reapplyThresholds(store); }

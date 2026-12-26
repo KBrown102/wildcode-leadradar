@@ -60,23 +60,6 @@ function mountRadar(slot, canvas, opts) {
   S.radars[slot] = r;
   return r;
 }
-function uiModeNow() { return LRTheme.current().uiMode === 'hud' ? 'hud' : 'std'; }
-function syncUiSwitch() {
-  const cur = uiModeNow();
-  $$('#uiSwitch button').forEach(b => b.classList.toggle('on', b.dataset.ui === cur));
-}
-// 切换 工作台 / HUD 模式：立刻预览 + 写本地缓存 + 静默写回服务端 settings.json
-async function setUiMode(mode, opts = {}) {
-  const m = LRTheme.normalizeUiMode(mode);
-  const now = LRTheme.current();
-  LRTheme.apply(now.themeId, now.accent, m);
-  try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: now.themeId, accent: now.accent || '', uiMode: m })); } catch (e) {}
-  syncUiSwitch();
-  if (!opts.silent) toast(m === 'hud' ? '已切到 HUD 指挥舱模式' : '已切回工作台模式');
-  if (opts.persist !== false) {
-    try { await api('/api/settings', { method: 'POST', body: { appearance: { uiMode: m } } }); } catch (e) { /* 浏览器模式离线也不影响当前预览 */ }
-  }
-}
 
 const I = (() => {
   const svg = (inner, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
@@ -167,7 +150,6 @@ function switchView(v) {
 }
 $$('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 $('#btnQuickSync').addEventListener('click', () => LR.sync('douyin'));
-$$('#uiSwitch button').forEach(b => b.addEventListener('click', () => { if (b.dataset.ui !== uiModeNow()) setUiMode(b.dataset.ui); }));
 
 // ---------------- 窗口控制（无边框壳，preload 暴露 lrShell；浏览器方式打开时隐藏按钮） ----------------
 function initShell() {
@@ -1129,9 +1111,9 @@ async function renderSet(el) {
 
   // 外观：服务端存的是已保存值；LRTheme.current() 是当前预览值（点主题卡 / 改色会立刻套上）
   const ap = s.appearance || {};
-  const savedLook = { theme: LRTheme.normalizeThemeId(ap.theme || LRTheme.DEFAULT_THEME), accent: LRTheme.isValidHex(ap.accent) ? ap.accent : '', uiMode: LRTheme.normalizeUiMode(ap.uiMode) };
+  const savedLook = { theme: LRTheme.normalizeThemeId(ap.theme || LRTheme.DEFAULT_THEME), accent: LRTheme.isValidHex(ap.accent) ? ap.accent : '' };
   const look = LRTheme.current();
-  const lookDirty = look.themeId !== savedLook.theme || (look.accent || '') !== savedLook.accent || look.uiMode !== savedLook.uiMode;
+  const lookDirty = look.themeId !== savedLook.theme || (look.accent || '') !== savedLook.accent;
   const lookAccent = LRTheme.resolveAccent(look.themeId, look.accent);
 
   el.innerHTML = `
@@ -1149,19 +1131,6 @@ async function renderSet(el) {
           </button>`;
         }).join('')}
       </div>
-      <div class="modelabel">界面模式 <small>两种模式共用同一套主题与配色，只换排版密度和装饰层；侧栏底部也有快捷切换</small></div>
-      <div class="modegrid" id="modeGrid">
-        <button class="modecard ${look.uiMode === 'std' ? 'on' : ''}" data-uimode="std" title="工作台模式">
-          <div class="mshot std"><i class="ms-side"></i><i class="ms-card a"></i><i class="ms-card b"></i><i class="ms-card c"></i></div>
-          <div class="info"><b>工作台模式</b><small>日常用：安静、留白多、适合长时间看数据</small></div>
-          ${look.uiMode === 'std' ? '<span class="badge b-info">当前</span>' : ''}
-        </button>
-        <button class="modecard ${look.uiMode === 'hud' ? 'on' : ''}" data-uimode="hud" title="HUD 指挥舱模式">
-          <div class="mshot hud"><i class="ms-side"></i><i class="ms-ring"></i><i class="ms-line l1"></i><i class="ms-line l2"></i><i class="ms-line l3"></i><i class="ms-line l4"></i></div>
-          <div class="info"><b>HUD 指挥舱模式</b><small>演示/投屏用：深色网格、四角括号、等宽数字、卡片加边角标记</small></div>
-          ${look.uiMode === 'hud' ? '<span class="badge b-info">当前</span>' : ''}
-        </button>
-      </div>
       <div class="formrow" style="margin-top:12px">
         <span style="font-size:12.3px;color:var(--muted)">强调色</span>
         <input type="color" class="colorpick" id="accentPick" value="${lookAccent}" title="自定义强调色">
@@ -1170,7 +1139,7 @@ async function renderSet(el) {
         <span style="font-size:11.5px;color:${lookDirty ? 'var(--color-brand-light)' : 'var(--muted)'};margin-left:auto">${lookDirty ? '外观已改动，还没保存' : '已保存'}</span>
         <button class="btn sm acc" id="btnSaveLook">保存外观</button>
       </div>
-      <div style="font-size:11.5px;color:var(--muted);margin-top:7px">点主题卡、模式卡或改强调色只会立刻预览；点「保存外观」写进 data/settings.json，下次打开还是这套（浏览器方式打开也一样）。</div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:7px">点主题卡或改强调色只会立刻预览；点「保存外观」写进 data/settings.json，下次打开还是这套（浏览器方式打开也一样）。</div>
     </div>
   </div>
 
@@ -1223,29 +1192,23 @@ async function renderSet(el) {
   // 外观：点主题卡 / 改强调色立即预览（不落盘），点「保存外观」才写进 settings.json
   el.querySelectorAll('.themecard').forEach(c => c.addEventListener('click', () => {
     const now = LRTheme.current();
-    LRTheme.apply(c.dataset.theme, now.accent, now.uiMode);
-    renderSet(el);
-  }));
-  el.querySelectorAll('#modeGrid .modecard').forEach(c => c.addEventListener('click', () => {
-    const now = LRTheme.current();
-    LRTheme.apply(now.themeId, now.accent, c.dataset.uimode);
+    LRTheme.apply(c.dataset.theme, now.accent);
     renderSet(el);
   }));
   const accentPick = B('accentPick');
   accentPick.addEventListener('input', () => {
     const now = LRTheme.current();
-    LRTheme.apply(now.themeId, accentPick.value, now.uiMode);
+    LRTheme.apply(now.themeId, accentPick.value);
     const chip = B('accentChip'); if (chip) chip.textContent = accentPick.value.toUpperCase();
   });
   accentPick.addEventListener('change', () => renderSet(el));
-  B('btnAccentReset').addEventListener('click', () => { const now = LRTheme.current(); LRTheme.apply(now.themeId, '', now.uiMode); renderSet(el); });
+  B('btnAccentReset').addEventListener('click', () => { const now = LRTheme.current(); LRTheme.apply(now.themeId, ''); renderSet(el); });
   B('btnSaveLook').addEventListener('click', async () => {
     const now = LRTheme.current();
     try {
-      const r = await api('/api/settings', { method: 'POST', body: { appearance: { theme: now.themeId, accent: now.accent || '', uiMode: now.uiMode } } });
+      const r = await api('/api/settings', { method: 'POST', body: { appearance: { theme: now.themeId, accent: now.accent || '' } } });
       S.settings = r.settings;
-      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: now.themeId, accent: now.accent || '', uiMode: now.uiMode })); } catch {}
-      syncUiSwitch();
+      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: now.themeId, accent: now.accent || '' })); } catch {}
       toast('外观已保存'); renderSet(el);
     } catch (e) { toast(e.message); }
   });
@@ -1744,13 +1707,12 @@ window.LR = LR;
     // 外观以服务端为准（清缓存/换浏览器不丢）；服务端没收过就沿用本地缓存并在启动时已套上
     const ap = st.settings.appearance;
     if (ap && ap.theme) {
-      const th = LRTheme.normalizeThemeId(ap.theme), ac = LRTheme.isValidHex(ap.accent) ? ap.accent : '', um = LRTheme.normalizeUiMode(ap.uiMode);
-      LRTheme.apply(th, ac, um);
-      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: th, accent: ac, uiMode: um })); } catch {}
+      const th = LRTheme.normalizeThemeId(ap.theme), ac = LRTheme.isValidHex(ap.accent) ? ap.accent : '';
+      LRTheme.apply(th, ac);
+      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: th, accent: ac })); } catch {}
     } else {
-      const now = LRTheme.current(); LRTheme.apply(now.themeId, now.accent, now.uiMode); // 补上背景层
+      const now = LRTheme.current(); LRTheme.apply(now.themeId, now.accent); // 补上背景层
     }
-    syncUiSwitch();
     await refreshHeader();
     const hash = (location.hash || '').replace('#', '');
     const start = /^v[0-9]$/.test(hash) ? hash : 'v0';
