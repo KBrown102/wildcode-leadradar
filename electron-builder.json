@@ -1,0 +1,54 @@
+{
+  "appId": "com.wildcode.leadradar",
+  "productName": "WildCode 获客雷达",
+  "copyright": "Copyright © 2026 WildCode",
+  "directories": {
+    "output": "release"
+  },
+  "electronDist": "node_modules/electron/dist",
+  "asar": false,
+  "files": [
+    "main.js",
+    "preload.js",
+    "package.json",
+    "README.md",
+    "server/**/*",
+    "web/**/*",
+    "assets/**/*",
+    "tools/scanner/**/*",
+    "tools/DouyinDataReview/**/*"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "assets/app.ico",
+    "executableName": "WildCodeLeadRadar",
+    "artifactName": "WildCode-LeadRadar-${version}-${arch}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "WildCode 获客雷达",
+    "uninstallDisplayName": "WildCode 获客雷达",
+    "installerIcon": "assets/app.ico",
+    "uninstallerIcon": "assets/app.ico",
+    "installerLanguages": ["zh_CN"],
+    "language": "2052",
+    "artifactName": "WildCode-LeadRadar-Setup-${version}.exe",
+    "deleteAppDataOnUninstall": false
+  },
+  "portable": {
+    "artifactName": "WildCode-LeadRadar-${version}-portable.exe"
+  }
+}

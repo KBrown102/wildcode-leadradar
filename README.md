@@ -1,0 +1,135 @@
+# WildCode 获客雷达（WildCodeLeadRadar）
+
+WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌面壁纸、WildCode 桌面整理同一套图标家族与界面风格）。图标是深墨圆角底板 + 金色花括号 + 白色雷达环 + 珊瑚红扫描扇面与目标光点，产品色珊瑚红 `#FF5C7A`。
+
+把获客流程做成能本地跑的桌面工作台：多源接入 → 消息泵 → AI 需求识别 → 线索收件箱 → 人工触达 → 每日简报；另带「平台搜索」屏，继承获客雷达 1.0 / 2.0 的平台扫描器、扩词、打分与开场白。数据全部存在本机，不上传。
+
+- 桌面壳：Electron 45.8.2（无边框窗口、自绘窗口按钮；内置本地 HTTP 服务，端口 47890 起）
+- 后端：Node（无第三方依赖，`node:sqlite` 读抖音群消息库）
+- 前端：原生 HTML/CSS/JS，无构建步骤
+- 版本：3.0.0
+
+## 怎么拿到和启动
+
+| 方式 | 操作 | 说明 |
+| --- | --- | --- |
+| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.0.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；关窗即退出并停掉本地服务 |
+| 便携版 | 直接双击 `WildCode-LeadRadar-3.0.0-portable.exe` | 免安装；首次启动会自解压，比安装版慢一点 |
+| 源码 · 桌面窗口 | 双击 `启动获客雷达.bat` | 需要目录里有 `node_modules\electron\dist\electron.exe`；窗口标题「WildCode 获客雷达」 |
+| 源码 · 浏览器模式 | 双击 `浏览器方式启动.bat` | 起本地服务，就绪后自动用默认浏览器打开 `http://127.0.0.1:47890` |
+| 源码 · 命令行 | `npm install` 后 `npm start` / `node server/index.mjs` | 调试用；`npm start` 走 Electron |
+
+同一时间只允许一个桌面窗口实例；再次双击会把已开的窗口提到前面。打包版和源码版的数据目录相互独立（见「数据与隐私」）。
+
+## 九个屏分别干什么
+
+左侧栏分两组：**获客流程**（8 个屏）+ **系统**（环境与工具）；侧栏底部常驻最后同步时间、当前判定引擎和「立即同步抖音群」。
+
+1. **总览**：现在有多少消息、多少候选、多少硬需求/软信号；六个环节的流程条可点；来源状态、今日简报预览、高意向线索入口。
+2. **多源接入**：抖音群（内置 DouyinDataReview）+ 微信群（WeFlow 本地服务）+ QQ 群（导出 txt 导入）+ 评论区/搜索引擎（待接入，占位）。抖音群和微信群都可逐群暂停/恢复监听，并显示每个群已导入多少条、最近活跃时间。
+3. **平台搜索**：用本机 Chrome / Edge（专用 profile，端口 9222）打开贴吧 / B 站 / 知乎 / 小红书 / 抖音 / X 的公开搜索页，只读标题、链接、作者、时间，不发消息、不碰私信。输入一句话自动按 1.0 的规则扩出最多 8 组搜索词，选平台和页数开扫；线索按 1.0 的 scoreOf 打分（28–97），带三套开场白、状态流转、备注、导出 CSV。扫描器脚本在 `tools/scanner/scan.js`（端口 18766，工作台自动拉起）。
+4. **消息泵**：已入库/候选/丢弃统计、按来源/关键词过滤、实时消息流（每条标出命中理由或丢弃原因）；可手打一条消息立刻走完粗筛 + 打分。
+5. **AI 需求识别**：左边粗筛候选（分数、分档、引擎），右边判定详情：置信度分档（默认 ≥0.6 硬需求 / 0.3–0.6 软信号 / <0.3 噪声）、一句话概括、预算/时间/联系方式、建议开场白。可一键用模型判，或一键用规则重算。
+6. **线索收件箱**：硬需求和软信号进同一张表，按状态/类型/关键词过滤；右侧看群里前后 10 分钟上下文、抽取字段、可编辑开场白、快捷改状态。
+7. **人工触达**：待私聊 / 跟进中 / 已结束三栏；复制昵称、群名、开场白、需求原话；三条按线索自动填好的话术模板（问需求 / 给参照 / 给区间）；记一笔、状态按钮、超 48 小时没回标红提醒。工作台不主动私信任何人。
+8. **每日简报**：按当天数据生成，只把前 3 条高意向放最上面，可复制文本发微信/飞书，可重新生成、看历史日期。
+9. **环境与工具**：见下一节。
+
+## 环境与工具页
+
+缺什么环境、什么工具都在这里检测、下载、部署。
+
+| 组件 | 能做什么 |
+| --- | --- |
+| 外观 | 五套主题卡（岩灰/暮海/松风/砂野/墨笺，移植自 WildCode 桌面壁纸）即时预览 + 任意强调色 + 保存到 `settings.json` |
+| **DouyinDataReview v1.57.0**（抖音群采集器） | **已随产品内置**在 `tools\DouyinDataReview\`：不用下载安装，点「启动采集器」直接跑内置 exe。显示内置/运行中/已登录、群消息库条数与群数，可打开下载目录和数据目录。首次使用在采集器窗口里登录抖音、打开「接收聊天」 |
+| Electron / Node / Python | 检测版本并给出缺项指引；Node 缺失时平台扫描器改用内置 Electron 的 Node 模式启动 |
+| **Scrapling**（网页抓取库） | 一键 `pip install -U scrapling`（清华源），日志实时回显 |
+| **WeFlow-Lite v1.7.0**（微信群读取） | 一键下载（gh 代理镜像 → GitHub 官方）、校验 SHA-256、静默安装、启动；页内 4 步引导 + 地址/访问令牌输入；安装包缓存在 `tools\downloads`。**不随产品打包**：WeFlow-Lite 是 CC BY-NC-SA 4.0（非商用）协议，不能随 WildCode 产品分发 |
+| **QQ 群 · 导出记录导入** | QQ NT 本地库 `nt_msg.db` 只做探测（加密未适配）。在 QQ 里「聊天记录 → 导出消息记录 → txt」后选文件或粘贴、填群名导入，导入后直接进粗筛 + 打分 |
+| 模型配置 | OpenAI 兼容接口：baseUrl / 模型名 / API Key / 单次上限 / 超时；快捷填充 DeepSeek、通义、火山方舟、本地 Ollama；可「测试连接」。未启用时用启发式规则兜底 |
+| 通用设置 | 回溯天数、硬/软阈值（改完立即重算分档）、自动同步间隔、群监控关键词 |
+
+## 数据与隐私
+
+这个工具会读到你真实的群聊，仓库和公开分发包里**不包含任何抓取到的数据**：
+
+- 源码仓库的 `.gitignore` 排除了 `data/`（消息、线索、检索记录、快照、含模型 Key 的设置）、`截图*/`、`tools/downloads/`、`tools/DouyinDataReview/`（第三方二进制）；项目里没有、也不要提交任何 API Key、访问令牌、Cookie 或登录态。
+- 安装版 / 便携版的数据放在 `%APPDATA%\WildCode 获客雷达\data`（卸载不删除）；源码版放在项目 `data/`。
+- 抖音登录态和群消息库在 `%APPDATA%\内容数据工作台`（DouyinDataReview 自己管理），不随项目或安装包走。
+- 平台扫描器用独立的浏览器 profile（`%LOCALAPPDATA%\LeadRadar\profile`），不碰你日常浏览器的登录态；要复用本机 Chrome 登录态需在平台搜索屏手动点「导入本机 Chrome 登录态」。
+- 除你自己配置的模型接口（以及下载外部工具时的 GitHub / 镜像请求）外，不向任何服务器上传数据。
+
+**数据从哪来**
+
+- 抖音群：读 `%APPDATA%\内容数据工作台\collector\group-history\messages.sqlite`。每次同步先复制快照再读，不跟正在写的应用抢锁；按消息 id 去重，只导入最近「回溯天数」（默认 30）天且处于「监听中」的群。采集器没运行时也能同步它上次落盘的群消息；要收新消息需采集器常驻并开着「接收聊天」。这条链路走抖音私信接口，只读不发，仍有账号风控可能。
+- 微信群：先探 WeFlow `http://127.0.0.1:5031/api/v1/health`（免鉴权），通了再带 `Authorization: Bearer <访问令牌>` 调 `/api/v1/sessions` 取群清单、`/api/v1/messages` 翻最近「回溯天数」天。只保留群会话、只取纯文本（baseType=1），按 `wx:<群id>:<localId>` 去重；新群按群监控关键词自动判断是否监听。旧 chatlog 后端（5030）保留为兜底。
+- QQ 群：导入的 txt 以 `p=qq` 进 `messages.jsonl`，与抖音/微信消息走同一个消息泵。
+- 工作台自己的数据：`settings.json`（设置，含模型 Key，明文，只在本机）、`messages.jsonl`（消息 + 粗筛 + 判定）、`leads.json`（线索与跟进）、`sources.json` / `reports.json`（群清单、每日简报）、`webscan/leads.json` 与 `webscan/runs.json`（平台搜索线索与批次）、`.cache/`（抖音库快照，可随时删）。备份/迁移拷走 `data/` 即可。
+
+## 判定是怎么工作的
+
+1. **规则粗筛**（`server/scoring.mjs`）：非文本、过短、纯链接、群公告/系统提示、揽客词且非问句、纯水群直接丢；命中需求词或「问句 + 技术词」进候选。
+2. **启发式打分**：按外包/预算/报价/第一人称诉求/技术词/紧急度加权，揽客、答非所问、卖东西的降权；顺手抽预算、时间、联系方式，拼一句概括和开场白。它不理解语境，只做兜底。
+3. **模型判定**：启用后，同步完自动判新候选（每次最多 `maxPerRun` 条），也可在 AI 需求识别页手动点「用模型判定」。输出同样六个字段（分数/类型/概括/预算时间联系方式/开场白），分档按阈值配置为准。
+
+## 打包与发布
+
+前置：Node 18+（推荐 22+），`npm install`（会装 Electron 和 electron-builder；国内网络可在命令前设 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 和 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`）。
+
+- 双击 `打版.bat`，或命令行 `npm run dist`：在 `release/` 下生成两个产物
+  - `WildCode-LeadRadar-Setup-3.0.0.exe`：NSIS 安装版（x64，可选安装目录，桌面 + 开始菜单快捷方式，卸载保留数据）
+  - `WildCode-LeadRadar-3.0.0-portable.exe`：便携版（x64，双击即用）
+- 只解包不压安装包：`npm run pack`（产物在 `release/win-unpacked`，方便本地验证）。
+- 打包配置在 `electron-builder.json`：关闭 asar（保持真实文件，`server/*.mjs` 动态 import 和 `tools` 下的 exe/脚本可直接 spawn）；打包内容只含程序文件，外加 `tools/scanner` 和 `tools/DouyinDataReview`；**不含** `data/`、`截图*/`、`tools/downloads`。
+- 内置的 DouyinDataReview 有 466 MB 左右，所以安装包/便携版体积在数百 MB 量级，属预期。
+- 发布前核对版本号：`package.json` 的 `version` 同时决定产物文件名和程序内显示的版本。
+- 当前未配置代码签名，Windows SmartScreen 首次运行可能提示未知发布者，选「仍要运行」即可。
+
+## 已知限制与注意
+
+- 微信群（WeFlow）：工作台侧的探测、令牌、群筛选、同步链路已就绪，但 WeFlow-Lite v1.7.0 在部分机器上首次「连接服务」会等数分钟并报启动超时（错误码 824095720099140），属于 WeFlow 自身问题；等它能进主界面并在「设置 → API 服务」启动服务、把访问令牌填进环境页即可同步。另外 WeFlow-Lite 的 CC BY-NC-SA 4.0 协议（非商用）限制了它随产品分发。
+- 微信群（chatlog）：官方 2025-10 已停止分发，只作为兜底后端保留。
+- QQ 群：QQ NT 的 `nt_msg.db` 是 SQLCipher 加密的，QQ 官方没开读取接口，社区抠密钥的工具要 hook 登录进程、有风控/封号风险，工作台不做；可行路径是导出 txt 导入，一次一个群，范围取决于本机 QQ 保留的历史记录。
+- 评论区、搜索引擎、飞书推送仍为占位，没有假装能用。
+- 从别的盘拷贝整个项目后，若 Electron 报 `Sandboxed processes cannot read ...`，在项目目录执行一次：`icacls "node_modules\electron\dist" /grant *S-1-15-2-1:(OI)(CI)(RX) /T`。
+- 窗口内 F5 刷新、Ctrl+Shift+I 开发者工具；自检用无头截图参数：`LR_SHOT=路径 LR_SHOT_VIEW=v7`，可选 `LR_SHOT_THEME=sea` 和 `LR_SHOT_JS=脚本`。
+
+## 目录结构
+
+```
+wildcode-leadradar\
+├─ 启动获客雷达.bat        桌面窗口启动（GBK + CRLF）
+├─ 浏览器方式启动.bat      浏览器模式启动
+├─ 打版.bat                打安装版 + 便携版（GBK + CRLF）
+├─ electron-builder.json   打包配置（nsis + portable，x64）
+├─ main.js                 Electron 主进程（无边框窗口、窗口 IPC、起服务，AUMID com.wildcode.leadradar）
+├─ preload.js              只暴露窗口控制 lrShell（contextBridge）
+├─ package.json
+├─ assets\                 图标源图与成品：app_icon.svg / app_icon_1024|512|256.png / app.ico / icon_sizes_preview.png
+├─ server\
+│  ├─ index.mjs            HTTP 接口 + 静态资源 + 定时同步
+│  ├─ store.mjs            data/ 读写、线索状态机、统计
+│  ├─ scoring.mjs          粗筛规则 + 启发式打分 + 字段抽取
+│  ├─ llm.mjs              OpenAI 兼容模型判定 / 连接测试
+│  ├─ pipeline.mjs         同步 → 粗筛 → 打分 → 线索 → 简报
+│  ├─ webscan.mjs          平台搜索：扫描器管理、扩词、打分、开场白、线索库、CSV
+│  ├─ tools.mjs            环境检查、下载安装任务队列
+│  └─ sources\             douyin.mjs / wechat.mjs（WeFlow + chatlog）/ qq.mjs（探测 + txt 导入）
+├─ web\
+│  ├─ index.html           外壳：背景层 + 侧边栏 + 内容区 + 窗口按钮条
+│  ├─ theme.js             WildCode 五套主题 + 强调色推导（移植自壁纸工具）
+│  ├─ themes\              rock / sea / pine / sand / paper 五张背景素材
+│  ├─ app.css              暗色 token 体系 + 各屏样式
+│  └─ app.js               路由、各屏渲染与交互
+├─ tools\
+│  ├─ DouyinDataReview\    内置的抖音群采集器（随产品分发；仓库不含，从原安装目录或发行页获取）
+│  ├─ downloads\           外部工具安装包缓存（仓库不含）
+│  └─ scanner\scan.js      平台扫描器（端口 18766，由 webscan.mjs 自动拉起）
+└─ release\                打包产物（仓库不含）
+```
+
+## 第三方组件
+
+- DouyinDataReview v1.57.0（MIT，https://github.com/ZhangYukwiver/DouyinDataReview ）：内置于 `tools\DouyinDataReview`，原版二进制未修改，声明见该目录 `THIRD-PARTY-NOTICE.md`。
+- WeFlow-Lite v1.7.0（CC BY-NC-SA 4.0）：不随产品分发，由用户在「环境与工具」页自行下载安装。

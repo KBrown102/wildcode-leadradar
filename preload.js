@@ -1,0 +1,15 @@
+// WildCode 获客雷达 · preload
+// 只暴露窗口控制（参照 wildcode-wallpaper 的 system 通道），其余一律走本地 HTTP 接口。
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('lrShell', {
+  minimize: () => ipcRenderer.invoke('shell:minimize'),
+  toggleMaximize: () => ipcRenderer.invoke('shell:toggle-maximize'),
+  close: () => ipcRenderer.invoke('shell:close'),
+  isMaximized: () => ipcRenderer.invoke('shell:is-maximized'),
+  onMaximizeChange: (cb) => {
+    const listener = (_e, v) => cb(!!v);
+    ipcRenderer.on('shell:maximize-changed', listener);
+    return () => ipcRenderer.removeListener('shell:maximize-changed', listener);
+  },
+});
