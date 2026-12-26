@@ -150,9 +150,10 @@ function setAutostart(on) {
 }
 
 function createTrayIcon() {
+  // 和窗口/任务栏用同一套产品图标（app.ico 内含 16–256 多尺寸）；WildCode 系列托盘统一不放别的图
   const candidates = process.platform === 'win32'
-    ? ['tray.ico', 'app.ico', 'tray_32.png', 'app_icon_256.png']
-    : ['tray_32.png', 'app_icon_256.png', 'app.ico'];
+    ? ['app.ico', 'app_icon_256.png', 'app_icon_1024.png']
+    : ['app_icon_256.png', 'app.ico'];
   for (const name of candidates) {
     const p = path.join(ROOT, 'assets', name);
     if (!fs.existsSync(p)) continue;

@@ -23,7 +23,7 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 
 ### 右下角托盘与后台运行
 
-桌面窗口运行时右下角托盘有一个雷达图标（专用简化版：金色雷达环 + 珊瑚扫描扇面，去掉底板和花括号，16px 下也能看清；源文件 `assets/tray.svg`，成品 `assets/tray.ico` 内含 16–64 多尺寸 + `assets/tray_32.png`）。
+桌面窗口运行时右下角托盘就是产品本身的应用图标（`assets/app.ico`，内含 16–256 多尺寸，和窗口、快捷方式、exe 用同一张图，与 WildCode 其他桌面工具的托盘做法一致）。
 
 - **单击托盘图标**：窗口开着且在最前 → 收进托盘；否则 → 把窗口调出来并聚焦。
 - **点窗口的关闭按钮 / Alt+F4**：默认收进托盘，不退出，本地服务和消息泵继续跑；首次收起会弹一次系统气泡提示。
@@ -128,7 +128,7 @@ wildcode-leadradar\
 ├─ main.js                 Electron 主进程（无边框窗口、托盘与托盘菜单、窗口 IPC、起服务，AUMID com.wildcode.leadradar）
 ├─ preload.js              只暴露窗口控制与托盘指令回调 lrShell（contextBridge）
 ├─ package.json
-├─ assets\                 图标源图与成品：app_icon.svg / app_icon_1024|512|256.png / app.ico / icon_sizes_preview.png；托盘专用 tray.svg / tray.ico / tray_32.png
+├─ assets\                 图标源图与成品：app_icon.svg / app_icon_1024|512|256.png / app.ico（窗口与托盘共用）/ icon_sizes_preview.png
 ├─ server\
 │  ├─ index.mjs            HTTP 接口 + 静态资源 + 定时同步
 │  ├─ store.mjs            data/ 读写、线索状态机、统计
