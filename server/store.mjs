@@ -22,8 +22,8 @@ export function defaultSettings() {
     reportHour: 9,
     roomKeyword: 'AI|coding|code|编程|开发|游戏|技术|vibe|skill|agent|智能|模型|python|unity|程序员|前端|后端|算法|提示词|接单|外包|独立游戏|制作人|ue5|unreal|blender',
     wechat: { mode: 'auto', weflowUrl: 'http://127.0.0.1:5031', baseUrl: 'http://127.0.0.1:5030', token: '' },
-    // 界面外观：主题 id（rock/sea/pine/sand/paper）+ 自定义强调色（空 = 跟随主题）
-    appearance: { theme: 'rock', accent: '' },
+    // 界面外观：主题 id（rock/sea/pine/sand/paper）+ 自定义强调色（空 = 跟随主题）+ 界面模式（std 工作台 / hud 指挥舱）
+    appearance: { theme: 'rock', accent: '', uiMode: 'std' },
   };
 }
 
@@ -226,6 +226,35 @@ export class Store {
       monitoredRooms, totalRooms: Object.keys(rooms).length,
       lastSyncAt: this.sources.douyin.lastSyncAt || null,
     };
+  }
+
+  // 图表用的聚合数据：近 N 天消息/候选、来源构成、候选得分分布（0–0.2 到 0.8–1 五档）
+  chartData(days = 14) {
+    const MS = 86400000;
+    const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+    const t0 = dayStart.getTime() - (days - 1) * MS;
+    const keyOf = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const daily = [], idx = new Map();
+    for (let i = 0; i < days; i++) {
+      const d = new Date(t0 + i * MS);
+      const o = { key: keyOf(d.getTime()), label: `${d.getMonth() + 1}/${d.getDate()}`, raw: 0, cand: 0 };
+      daily.push(o); idx.set(o.key, o);
+    }
+    const sources = {};
+    const buckets = [0, 0, 0, 0, 0];
+    let scored = 0;
+    for (const m of this.messages) {
+      if (m.ts >= t0) {
+        const o = idx.get(keyOf(m.ts));
+        if (o) { o.raw++; if (m.coarse && m.coarse.pass) o.cand++; }
+      }
+      if (m.p) sources[m.p] = (sources[m.p] || 0) + 1;
+      if (m.coarse && m.coarse.pass && m.ai && Number.isFinite(m.ai.score)) {
+        scored++;
+        buckets[Math.min(4, Math.max(0, Math.floor(m.ai.score / 0.2)))]++;
+      }
+    }
+    return { daily, sources, buckets, scored };
   }
 }
 

@@ -407,7 +407,32 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
     return result;
   }
 
+  // 总览页图表用聚合：总量、按平台、按天抓取数（近 days 天）、得分五档
+  function summary(days = 14) {
+    load();
+    const MS = 86400000;
+    const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+    const t0 = dayStart.getTime() - (days - 1) * MS;
+    const keyOf = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const daily = [], idx = new Map();
+    for (let i = 0; i < days; i++) {
+      const d = new Date(t0 + i * MS);
+      const o = { key: keyOf(d.getTime()), label: `${d.getMonth() + 1}/${d.getDate()}`, n: 0 };
+      daily.push(o); idx.set(o.key, o);
+    }
+    const byPf = {}, counts = {}, buckets = [0, 0, 0, 0, 0];
+    for (const l of db.leads) {
+      byPf[l.pf] = (byPf[l.pf] || 0) + 1;
+      const st = l.state || 'new'; counts[st] = (counts[st] || 0) + 1;
+      const sc = Number(l.score) || 0;
+      buckets[Math.min(4, Math.max(0, Math.floor(sc / 20)))]++;
+      if (l.ts >= t0) { const o = idx.get(keyOf(l.ts)); if (o) o.n++; }
+    }
+    const last = runs[0] || null;
+    return { total: db.leads.length, byPf, counts, daily, buckets, runs: runs.length, lastTs: last ? (last.endTs || last.startTs || 0) : 0 };
+  }
+
   function stop() { try { if (child) child.kill(); } catch {} child = null; }
 
-  return { status, ensure, probeSession, openLogin, importCookies, ingest, list, setState, csv, importLegacy, stop, health, dir, SCAN_PORT };
+  return { status, ensure, probeSession, openLogin, importCookies, ingest, list, summary, setState, csv, importLegacy, stop, health, dir, SCAN_PORT };
 }

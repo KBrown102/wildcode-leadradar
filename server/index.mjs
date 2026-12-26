@@ -79,6 +79,8 @@ export function createApp({ rootDir, dataDir, port = 47890 } = {}) {
         qq: (() => { const q = qqStatus(); return { detected: q.detected, adapter: q.adapter }; })(),
       },
       bg, report: rep,
+      charts: store.chartData(14),
+      webscan: webscan.summary(14),
       settings: { scanDays: store.settings.scanDays, llmEnabled: store.settings.llm.enabled, autoSync: store.settings.autoSync },
     };
   }
@@ -286,6 +288,7 @@ export function createApp({ rootDir, dataDir, port = 47890 } = {}) {
             const ac = String(a.accent).trim();
             s.appearance.accent = /^#[0-9a-fA-F]{6}$/.test(ac) ? ac : '';
           }
+          if (a.uiMode !== undefined && ['std', 'hud'].includes(a.uiMode)) s.appearance.uiMode = a.uiMode;
         }
         store.saveSettings();
         if (s.hardThreshold !== oldHard || s.softThreshold !== oldSoft) { reapplyThresholds(store); }

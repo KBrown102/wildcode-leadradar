@@ -16,8 +16,9 @@ const S = {
     query: '小程序 报价 外包', kws: [], kwsSel: [],
     pfs: { tieba: true, bili: true, zhihu: true, xhs: true, douyin: false, x: false },
     pace: 'normal', maxKw: 4,
-    scanning: false, es: null, log: [], pfState: {}, leadCount: 0, runId: '', runStart: 0, scanBuf: [],
+    scanning: false, es: null, log: [], pfState: {}, pfHits: {}, pfDone: {}, pfJobs: 0, pfTotal: 0, leadCount: 0, runScores: [], lastDone: false, runEnd: 0, runId: '', runStart: 0, scanBuf: [], blips: [], timer: null,
   },
+  radars: {}, // 当前挂载的雷达实例：ov / ws
   env: null,
   settings: null,
   el: {},
@@ -49,6 +50,34 @@ const stateBadge = (st) => {
 const srcBadge = (p) => p === 'wechat' ? '<span class="src wx">微信群</span>' : (p === 'manual' ? '<span class="src">手动录入</span>' : '<span class="src group">抖音群</span>');
 
 // 线性图标（lucide 风格，1.7 描边），替代原来的 emoji，和 WildCode 另外三个桌面工具同一套图标语言
+const SRC_COL = { douyin: '#ff5c7a', wechat: '#3bd7b5', qq: '#6f8cff', manual: '#e5b654', webscan: '#9fe8ff' };
+const STATE_COL = { new: '#e0907f', contacted: '#6f93cd', replied: '#7cc2a3', quoted: '#d8b878', won: '#4f9e7c', hold: '#8a95a6', lost: '#596170' };
+
+function mountRadar(slot, canvas, opts) {
+  if (!canvas || typeof HudRadar !== 'function') return null;
+  if (S.radars[slot]) { try { S.radars[slot].destroy(); } catch (e) {} }
+  const r = new HudRadar(canvas, opts || {});
+  S.radars[slot] = r;
+  return r;
+}
+function uiModeNow() { return LRTheme.current().uiMode === 'hud' ? 'hud' : 'std'; }
+function syncUiSwitch() {
+  const cur = uiModeNow();
+  $$('#uiSwitch button').forEach(b => b.classList.toggle('on', b.dataset.ui === cur));
+}
+// 切换 工作台 / HUD 模式：立刻预览 + 写本地缓存 + 静默写回服务端 settings.json
+async function setUiMode(mode, opts = {}) {
+  const m = LRTheme.normalizeUiMode(mode);
+  const now = LRTheme.current();
+  LRTheme.apply(now.themeId, now.accent, m);
+  try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: now.themeId, accent: now.accent || '', uiMode: m })); } catch (e) {}
+  syncUiSwitch();
+  if (!opts.silent) toast(m === 'hud' ? '已切到 HUD 指挥舱模式' : '已切回工作台模式');
+  if (opts.persist !== false) {
+    try { await api('/api/settings', { method: 'POST', body: { appearance: { uiMode: m } } }); } catch (e) { /* 浏览器模式离线也不影响当前预览 */ }
+  }
+}
+
 const I = (() => {
   const svg = (inner, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   return {
@@ -138,6 +167,7 @@ function switchView(v) {
 }
 $$('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 $('#btnQuickSync').addEventListener('click', () => LR.sync('douyin'));
+$$('#uiSwitch button').forEach(b => b.addEventListener('click', () => { if (b.dataset.ui !== uiModeNow()) setUiMode(b.dataset.ui); }));
 
 // ---------------- 窗口控制（无边框壳，preload 暴露 lrShell；浏览器方式打开时隐藏按钮） ----------------
 function initShell() {
@@ -195,13 +225,51 @@ async function renderOverview(el) {
       (dy.running ? ' 抖音采集器运行中，新消息会实时落库。' : ' 抖音采集器没在运行，当前展示的是已落盘数据。');
   }
 
+  const ch = o.charts || { daily: [], sources: {}, buckets: [0, 0, 0, 0, 0], scored: 0 };
+  const ws = o.webscan || { total: 0, byPf: {}, runs: 0 };
+  const active = !!o.bg.syncing;
+  const stateSegs = ['new', 'contacted', 'replied', 'quoted', 'won', 'hold', 'lost'].map(k => ({ key: k, label: stateName[k], value: st.states[k] || 0, color: STATE_COL[k] }));
+  const leadTotal = stateSegs.reduce((a, s) => a + s.value, 0);
+  const scoreCols = ['rgba(var(--accent-rgb),.26)', 'rgba(var(--accent-rgb),.4)', 'rgba(var(--accent-rgb),.58)', 'rgba(224,144,127,.9)', '#ff8a7c'];
+  const wsItems = Object.keys(WS_PF).map(k => ({ label: WS_PF[k].cn, value: (ws.byPf || {})[k] || 0, color: WS_PF[k].hex })).sort((a, b) => b.value - a.value);
+  const wsMax = Math.max(1, ...wsItems.map(i => i.value));
+
   el.innerHTML = `
   <div class="verdict"><h3>现在的情况</h3><p>${esc(verdict)}</p></div>
-  <div class="funnel">
-    <div class="fn"><div class="n">${num(st.raw)}</div><div class="l">近 ${o.settings.scanDays} 天群消息（库内）</div><div class="bar"><i style="width:100%"></i></div></div>
-    <div class="fn gold"><div class="n">${num(st.candidate)}</div><div class="l">规则粗筛候选（占 ${pct(st.candidate, st.raw)}%）</div><div class="bar"><i style="width:${pct(st.candidate, st.raw)}%"></i></div></div>
-    <div class="fn"><div class="n">${st.hardLive}</div><div class="l">硬需求线索（≥${o.settings.hardThreshold ?? 0.6}）</div><div class="bar"><i style="width:${pct(st.hardLive, Math.max(1, st.hardLive + st.softLive))}%"></i></div></div>
-    <div class="fn warn"><div class="n">${st.softLive}</div><div class="l">软信号线索（0.3–0.6）</div><div class="bar"><i style="width:${pct(st.softLive, Math.max(1, st.hardLive + st.softLive))}%"></i></div></div>
+  <div class="ov-top">
+    <div class="card pad radar-card">
+      <div class="rc-head">
+        <b class="hud-tag">SCAN <i>//</i> 全域雷达</b>
+        <span class="badge ${active ? 'b-ok' : 'b-none'}" id="ovRadarState">${active ? '同步扫描中' : '待机监听'}</span>
+      </div>
+      <div class="radar-stage">
+        <canvas id="ovRadar" aria-label="全域扫描雷达"></canvas>
+        <div class="rd-corner tl"><span>MESSAGES</span><b>${num(st.raw)}</b></div>
+        <div class="rd-corner tr"><span>CANDIDATES</span><b>${num(st.candidate)}</b></div>
+        <div class="rd-corner bl"><span>LEADS</span><b>${st.leads}</b></div>
+        <div class="rd-corner br"><span>ROOMS</span><b>${st.monitoredRooms}/${st.totalRooms}</b></div>
+      </div>
+      <div class="rd-meta">${active ? '正在同步抖音群与微信群消息…' : `上次同步：${st.lastSyncAt ? fmtAgo(st.lastSyncAt) : '从未'} · ${o.settings.llmEnabled ? '模型判定' : '规则判定'} · 硬 ${st.hardLive} / 软 ${st.softLive}`}</div>
+      <div class="actrow"><button class="btn sm acc" id="ovSyncBtn">${I.refresh} 立即同步</button><button class="btn sm" data-go="v8">打开平台搜索</button></div>
+    </div>
+    <div class="ov-charts">
+      <div class="card pad chart-card">
+        <div class="ch-head"><b>近 14 天消息趋势</b><span class="ch-lgd"><em class="raw"></em>消息 <em class="cand"></em>候选</span></div>
+        ${HudCharts.columns(ch.daily)}
+      </div>
+      <div class="card pad chart-card">
+        <div class="ch-head"><b>判定得分分布</b><span>候选 ${num(ch.scored || 0)} 条</span></div>
+        ${HudCharts.histogram(ch.buckets, { labels: ['0–.2', '.2–.4', '.4–.6', '.6–.8', '.8–1'], colors: scoreCols })}
+      </div>
+      <div class="card pad chart-card">
+        <div class="ch-head"><b>线索跟进构成</b><span>共 ${leadTotal} 条</span></div>
+        ${HudCharts.donut(stateSegs, { size: 112, stroke: 11, centerValue: leadTotal, caption: '线索', total: leadTotal })}
+      </div>
+      <div class="card pad chart-card">
+        <div class="ch-head"><b>平台搜索线索</b><span>${num(ws.total || 0)} 条 · ${ws.runs || 0} 批</span></div>
+        ${ws.total ? HudCharts.bars(wsItems, { max: wsMax }) : '<div class="empty ch-empty">还没有平台搜索线索，去「平台搜索」扫一轮</div>'}
+      </div>
+    </div>
   </div>
   <div class="flow">
     <div class="fbox" data-go="v1"><div class="num">① 多源接入</div><h4>${st.monitoredRooms} 个群在监听</h4><p>抖音群 · 微信/QQ/网页源见接入页</p><div class="io">来源：${dy.installed ? 'DouyinDataReview 已装' : '采集器未装'} · 共 ${st.totalRooms} 个群</div></div>
@@ -245,6 +313,22 @@ async function renderOverview(el) {
 
   bindGo(el);
   el.querySelectorAll('[data-touch]').forEach(b => b.addEventListener('click', () => { S.touch.sel = b.dataset.touch; S.touch.tab = 'todo'; switchView('v5'); }));
+
+  // 雷达：待机慢扫，同步时切高速并补回波；光点按来源上色
+  const radar = mountRadar('ov', $('#ovRadar', el), { mode: active ? 'active' : 'idle', size: 260, palette: ['#ff8a7c', '#e0bf7f', '#7cc2a3', '#9fe8ff', '#c9a8ff'] });
+  if (radar) {
+    radar.blip({ color: SRC_COL.douyin, r: 0.42, ang: -0.4, strong: true }, { quiet: !active });
+    radar.blip({ color: SRC_COL.wechat, r: 0.68, ang: 1.15 }, { quiet: true });
+    radar.blip({ color: '#9fe8ff', r: 0.3, ang: 2.55 }, { quiet: true });
+    radar.blip({ color: '#e5b654', r: 0.78, ang: 3.75 }, { quiet: true });
+    if (active) radar.burst(5);
+  }
+  const ovSync = $('#ovSyncBtn', el);
+  if (ovSync) ovSync.addEventListener('click', () => {
+    if (radar) { radar.setMode('active'); radar.burst(4); }
+    const bd = $('#ovRadarState', el); if (bd) { bd.className = 'badge b-ok'; bd.textContent = '同步扫描中'; }
+    LR.sync('douyin');
+  });
 }
 function bindGo(el) { el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.go))); }
 
@@ -387,6 +471,9 @@ async function renderPump(el) {
   const qs = new URLSearchParams({ view: p.view, platform: p.platform, q: p.q, limit: '150' });
   const d = await api('/api/messages?' + qs.toString());
   const st = d.stats;
+  const passPct = st.raw ? Math.round(st.candidate / st.raw * 100) : 0;
+  const share = (n) => st.raw ? (Math.max(0, Math.round(n / st.raw * 1000) / 10)) : 0;
+  const ovc = S.overview && S.overview.charts;
   const rows = d.items.map(m => {
     let tg = '';
     if (!m.coarse) tg = '<span class="badge b-warn">待粗筛</span>';
@@ -412,6 +499,19 @@ async function renderPump(el) {
     <div class="stat"><b>${num(st.candidate)}</b>粗筛候选</div>
     <div class="stat"><b>${num(st.noise)}</b>已丢弃</div>
     <div class="stat"><b>${num(st.unscored)}</b>待粗筛</div>
+  </div>
+  <div class="pump-viz">
+    <div class="card pad pump-viz-card">
+      <div class="ch-head"><b>粗筛漏斗</b><span>候选率 ${passPct}%</span></div>
+      <div class="compbar" title="候选 ${num(st.candidate)} · 丢弃 ${num(st.noise)} · 待粗筛 ${num(st.unscored)}">
+        <i class="c-ok" style="--w:${share(st.candidate)}%"></i><i class="c-drop" style="--w:${share(st.noise)}%"></i><i class="c-wait" style="--w:${share(st.unscored)}%"></i>
+      </div>
+      <div class="comp-lgd"><span><em class="c-ok"></em>候选 ${num(st.candidate)}</span><span><em class="c-drop"></em>丢弃 ${num(st.noise)}</span><span><em class="c-wait"></em>待粗筛 ${num(st.unscored)}</span></div>
+    </div>
+    <div class="card pad pump-viz-card">
+      <div class="ch-head"><b>近 14 天进入消息</b><span class="ch-lgd"><em class="raw"></em>消息 <em class="cand"></em>候选</span></div>
+      ${ovc ? HudCharts.columns(ovc.daily) : '<div class="empty ch-empty">趋势加载中…</div>'}
+    </div>
   </div>
   <div class="mbar">
     <div class="seg" id="pumpView">
@@ -805,9 +905,9 @@ async function renderEnv(el) {
 
   // 外观：服务端存的是已保存值；LRTheme.current() 是当前预览值（点主题卡 / 改色会立刻套上）
   const ap = s.appearance || {};
-  const savedLook = { theme: LRTheme.normalizeThemeId(ap.theme || LRTheme.DEFAULT_THEME), accent: LRTheme.isValidHex(ap.accent) ? ap.accent : '' };
+  const savedLook = { theme: LRTheme.normalizeThemeId(ap.theme || LRTheme.DEFAULT_THEME), accent: LRTheme.isValidHex(ap.accent) ? ap.accent : '', uiMode: LRTheme.normalizeUiMode(ap.uiMode) };
   const look = LRTheme.current();
-  const lookDirty = look.themeId !== savedLook.theme || (look.accent || '') !== savedLook.accent;
+  const lookDirty = look.themeId !== savedLook.theme || (look.accent || '') !== savedLook.accent || look.uiMode !== savedLook.uiMode;
   const lookAccent = LRTheme.resolveAccent(look.themeId, look.accent);
 
   el.innerHTML = `
@@ -825,6 +925,19 @@ async function renderEnv(el) {
           </button>`;
         }).join('')}
       </div>
+      <div class="modelabel">界面模式 <small>两种模式共用同一套主题与配色，只换排版密度和装饰层；侧栏底部也有快捷切换</small></div>
+      <div class="modegrid" id="modeGrid">
+        <button class="modecard ${look.uiMode === 'std' ? 'on' : ''}" data-uimode="std" title="工作台模式">
+          <div class="mshot std"><i class="ms-side"></i><i class="ms-card a"></i><i class="ms-card b"></i><i class="ms-card c"></i></div>
+          <div class="info"><b>工作台模式</b><small>日常用：安静、留白多、适合长时间看数据</small></div>
+          ${look.uiMode === 'std' ? '<span class="badge b-info">当前</span>' : ''}
+        </button>
+        <button class="modecard ${look.uiMode === 'hud' ? 'on' : ''}" data-uimode="hud" title="HUD 指挥舱模式">
+          <div class="mshot hud"><i class="ms-side"></i><i class="ms-ring"></i><i class="ms-line l1"></i><i class="ms-line l2"></i><i class="ms-line l3"></i><i class="ms-line l4"></i></div>
+          <div class="info"><b>HUD 指挥舱模式</b><small>演示/投屏用：深色网格、四角括号、等宽数字、卡片加边角标记</small></div>
+          ${look.uiMode === 'hud' ? '<span class="badge b-info">当前</span>' : ''}
+        </button>
+      </div>
       <div class="formrow" style="margin-top:12px">
         <span style="font-size:12.3px;color:var(--muted)">强调色</span>
         <input type="color" class="colorpick" id="accentPick" value="${lookAccent}" title="自定义强调色">
@@ -833,7 +946,7 @@ async function renderEnv(el) {
         <span style="font-size:11.5px;color:${lookDirty ? 'var(--color-brand-light)' : 'var(--muted)'};margin-left:auto">${lookDirty ? '外观已改动，还没保存' : '已保存'}</span>
         <button class="btn sm acc" id="btnSaveLook">保存外观</button>
       </div>
-      <div style="font-size:11.5px;color:var(--muted);margin-top:7px">点主题卡或改强调色只会立刻预览；点「保存外观」写进 data/settings.json，下次打开还是这套（浏览器方式打开也一样）。</div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:7px">点主题卡、模式卡或改强调色只会立刻预览；点「保存外观」写进 data/settings.json，下次打开还是这套（浏览器方式打开也一样）。</div>
     </div>
   </div>
 
@@ -1007,23 +1120,29 @@ async function renderEnv(el) {
   // 外观：点主题卡 / 改强调色立即预览（不落盘），点「保存外观」才写进 settings.json
   el.querySelectorAll('.themecard').forEach(c => c.addEventListener('click', () => {
     const now = LRTheme.current();
-    LRTheme.apply(c.dataset.theme, now.accent);
+    LRTheme.apply(c.dataset.theme, now.accent, now.uiMode);
+    renderEnv(el);
+  }));
+  el.querySelectorAll('#modeGrid .modecard').forEach(c => c.addEventListener('click', () => {
+    const now = LRTheme.current();
+    LRTheme.apply(now.themeId, now.accent, c.dataset.uimode);
     renderEnv(el);
   }));
   const accentPick = B('accentPick');
   accentPick.addEventListener('input', () => {
     const now = LRTheme.current();
-    LRTheme.apply(now.themeId, accentPick.value);
+    LRTheme.apply(now.themeId, accentPick.value, now.uiMode);
     const chip = B('accentChip'); if (chip) chip.textContent = accentPick.value.toUpperCase();
   });
   accentPick.addEventListener('change', () => renderEnv(el));
-  B('btnAccentReset').addEventListener('click', () => { const now = LRTheme.current(); LRTheme.apply(now.themeId, ''); renderEnv(el); });
+  B('btnAccentReset').addEventListener('click', () => { const now = LRTheme.current(); LRTheme.apply(now.themeId, '', now.uiMode); renderEnv(el); });
   B('btnSaveLook').addEventListener('click', async () => {
     const now = LRTheme.current();
     try {
-      const r = await api('/api/settings', { method: 'POST', body: { appearance: { theme: now.themeId, accent: now.accent || '' } } });
+      const r = await api('/api/settings', { method: 'POST', body: { appearance: { theme: now.themeId, accent: now.accent || '', uiMode: now.uiMode } } });
       S.settings = r.settings;
-      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: now.themeId, accent: now.accent || '' })); } catch {}
+      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: now.themeId, accent: now.accent || '', uiMode: now.uiMode })); } catch {}
+      syncUiSwitch();
       toast('外观已保存'); renderEnv(el);
     } catch (e) { toast(e.message); }
   });
@@ -1185,6 +1304,17 @@ function wsStopScan() {
   const W = S.webscan;
   if (W.es) { try { W.es.close(); } catch {} W.es = null; }
   W.scanning = false;
+  W.runEnd = Date.now();
+  if (W.timer) { clearInterval(W.timer); W.timer = null; }
+  if (S.radars.ws) S.radars.ws.setMode('idle');
+}
+const fmtElapsed = ms => { const s = Math.max(0, Math.round((ms || 0) / 1000)); return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60); };
+function wsProgress() {
+  const W = S.webscan;
+  if (W.lastDone) return 100;
+  const total = W.pfJobs || 0; if (!total) return 0;
+  const done = Object.values(W.pfDone || {}).reduce((a, b) => a + b, 0);
+  return Math.min(97, Math.round(done / total * 100));
 }
 function wsRefreshScan(el) {
   const W = S.webscan;
@@ -1198,6 +1328,34 @@ function wsRefreshScan(el) {
   const btn = $('#wsRun', el);
   if (btn) { btn.disabled = W.scanning; btn.innerHTML = I.play + (W.scanning ? ' 扫描中…' : ' 开始扫描'); }
   const cnt = $('#wsCount', el); if (cnt) cnt.textContent = String(W.leadCount || 0);
+
+  // —— 扫描态势面板（雷达卡）——
+  if (el && el.querySelector('#wsScopeState')) {
+    const badge = $('#wsScopeState', el);
+    if (badge) { badge.textContent = W.scanning ? 'SCANNING' : 'IDLE'; badge.className = 'rd-corner tr' + (W.scanning ? ' live' : ''); }
+    const mode = $('#wsScopeJobs', el); if (mode) mode.textContent = Object.values(W.pfDone || {}).reduce((a, b) => a + b, 0) + '/' + (W.pfJobs || 0);
+    const scnt = $('#wsScopeCount', el); if (scnt) scnt.textContent = String(W.leadCount || 0);
+    const tm = $('#wsScopeTime', el); if (tm && W.runStart) tm.textContent = fmtElapsed((W.runEnd || Date.now()) - W.runStart);
+    const fill = $('#wsScopeFill', el); if (fill) fill.style.width = wsProgress() + '%';
+    const chips = $('#wsScopePfs', el);
+    if (chips) chips.innerHTML = Object.keys(WS_PF).map(pf => {
+      const s = W.pfState[pf], hits = (W.pfHits || {})[pf] || 0;
+      const stText = s ? ({ ok: '有结果', run: '扫描中', needLogin: '要登录', needVerify: '要过验证', empty: '无结果', error: '出错' }[s.state] || s.state) : (W.pfs[pf] ? '待扫' : '未选');
+      return `<span class="ws-schip ${W.pfs[pf] ? 'on' : ''} ${s ? 'st-' + s.state : ''}" title="${esc(pf)} · ${esc(stText)}"><i style="background:${WS_PF[pf].hex}"></i><em>${WS_PF[pf].cn}</em><b>${hits}</b></span>`;
+    }).join('');
+    const barsBox = $('#wsScopeBars', el);
+    if (barsBox) {
+      const items = Object.keys(WS_PF).filter(pf => W.pfs[pf] || ((W.pfHits || {})[pf] || 0) > 0).map(pf => ({ label: WS_PF[pf].cn, value: (W.pfHits || {})[pf] || 0, color: WS_PF[pf].hex }));
+      const mx = Math.max(1, ...items.map(i => i.value));
+      barsBox.innerHTML = items.length ? HudCharts.bars(items, { max: mx }) : '<div class="empty ch-empty">本轮还没产出：光点会按平台累计在这里</div>';
+    }
+    const histBox = $('#wsScopeHist', el);
+    if (histBox) {
+      const vals = HudCharts.scoreBuckets(W.runScores || [], 100);
+      histBox.innerHTML = HudCharts.histogram(vals, { labels: ['0–20', '20–40', '40–60', '60–80', '80–100'], colors: ['rgba(var(--accent-rgb),.26)', 'rgba(var(--accent-rgb),.4)', 'rgba(var(--accent-rgb),.58)', 'rgba(224,144,127,.9)', '#ff8a7c'] });
+    }
+  }
+  if (S.radars.ws) S.radars.ws.setMode(W.scanning ? 'active' : 'idle');
 }
 
 function wsStartScan(el) {
@@ -1210,7 +1368,9 @@ function wsStartScan(el) {
   if (!platforms.length) { toast('至少选一个平台'); return; }
   if (!W.status || !W.status.ok) { toast('扫描器还没起来，先点「启动扫描器」'); return; }
   wsStopScan();
-  W.scanning = true; W.log = []; W.pfState = {}; W.leadCount = 0; W.scanBuf = [];
+  W.scanning = true; W.log = []; W.pfState = {}; W.pfHits = {}; W.pfDone = {}; W.leadCount = 0; W.scanBuf = [];
+  W.runScores = []; W.blips = []; W.lastDone = false; W.runEnd = 0;
+  W.pfJobs = kws.length * platforms.length; W.pfTotal = platforms.length;
   W.runId = 'R' + Date.now().toString(36); W.runStart = Date.now();
   const base = W.status.baseUrl || 'http://127.0.0.1:18766';
   const qs = new URLSearchParams({ query: q, kws: kws.join(','), platforms: platforms.join(','), pace: W.pace, maxKw: String(W.maxKw) });
@@ -1222,15 +1382,27 @@ function wsStartScan(el) {
   es.onmessage = async e => {
     let d; try { d = JSON.parse(e.data); } catch { return; }
     if (d.evt === 'log') wsLog(d.msg, d.level);
-    else if (d.evt === 'status') { W.pfState[d.platform] = { state: d.state, msg: d.msg || '', count: d.count }; if (S.view === 'v8') wsRefreshScan(el); }
+    else if (d.evt === 'status') {
+      W.pfState[d.platform] = { state: d.state, msg: d.msg || '', count: d.count };
+      if (d.state !== 'run') W.pfDone[d.platform] = (W.pfDone[d.platform] || 0) + 1;
+      if (S.view === 'v8') wsRefreshScan(el);
+    }
     else if (d.evt === 'lead') {
       const l = d.data || {}; W.leadCount++;
       wsLog(`  + [${(WS_PF[l.platform] || {}).cn || l.platform}] ${String(l.title || '').slice(0, 40)}`);
+      // 雷达打点：颜色按平台，≥80 分给亮圈
+      const pfx = (WS_PF[l.platform] || {}).hex || '#9fe8ff';
+      W.pfHits[l.platform || ''] = (W.pfHits[l.platform || ''] || 0) + 1;
+      W.runScores = W.runScores || []; W.runScores.push(Number(l.score) || 0);
+      const blip = { ang: Math.random() * Math.PI * 2, r: 0.22 + Math.random() * 0.66, color: pfx, strong: (Number(l.score) || 0) >= 80 };
+      W.blips = W.blips || []; W.blips.push(blip); if (W.blips.length > 40) W.blips.shift();
+      if (S.view === 'v8' && S.radars.ws) S.radars.ws.blip({ ang: blip.ang, r: blip.r, color: blip.color, strong: blip.strong });
       W.scanBuf.push(l);
       if (W.scanBuf.length >= 5) {
         const buf = W.scanBuf; W.scanBuf = [];
         try { await api('/api/webscan/ingest', { method: 'POST', body: { runId: W.runId, query: q, kws, platforms, pace: W.pace, startTs: W.runStart, leads: buf } }); } catch (err) { console.warn('ingest', err); }
       }
+      if (S.view === 'v8') wsRefreshScan(el);
       const cnt = $('#wsCount'); if (cnt) cnt.textContent = String(W.leadCount);
     } else if (d.evt === 'done') {
       const rest = W.scanBuf; W.scanBuf = [];
@@ -1239,6 +1411,7 @@ function wsStartScan(el) {
         const r = await api('/api/webscan/ingest', { method: 'POST', body: { runId: W.runId, query: q, kws, platforms, pace: W.pace, startTs: W.runStart, endTs: Date.now(), leads: rest, done: true, stats: dd.stats || {}, error: dd.error || '' } });
         wsLog((dd.error ? '中断' : '完成') + '：这一轮新入库 ' + r.added + ' 条，重复 ' + r.dup + ' 条；本轮产出 ' + W.leadCount + ' 条');
       } catch (err) { wsLog('入库失败：' + err.message, 'w'); }
+      W.lastDone = true;
       wsStopScan();
       if (S.view === 'v8') { toast('这一轮扫描结束'); await renderWebscan(el); }
     }
@@ -1253,6 +1426,7 @@ function wsStartScan(el) {
 
 async function renderWebscan(el) {
   const W = S.webscan;
+  if (W.timer) { clearInterval(W.timer); W.timer = null; }
   let st = null;
   try { st = await api('/api/webscan/status'); } catch (e) { st = { ok: false, error: e.message, platforms: [] }; }
   W.status = st;
@@ -1312,8 +1486,44 @@ async function renderWebscan(el) {
   }
 
   const scanState = W.scanning ? '正在扫描…' : (st && st.ok ? '空闲' : '未启动');
+  // 扫描态势雷达卡：右列得分分布：本轮有产出用本轮分数，否则用库里已有平台线索
+  const histVals = (W.runScores && W.runScores.length) ? HudCharts.scoreBuckets(W.runScores, 100) : HudCharts.scoreBuckets((d.leads || []).map(l => l.score), 100);
+  const histHtml = HudCharts.histogram(histVals, { labels: ['0–20', '20–40', '40–60', '60–80', '80–100'], colors: ['rgba(var(--accent-rgb),.26)', 'rgba(var(--accent-rgb),.4)', 'rgba(var(--accent-rgb),.58)', 'rgba(224,144,127,.9)', '#ff8a7c'] });
+  const barItems = Object.keys(WS_PF).filter(pf => W.pfs[pf] || ((W.pfHits || {})[pf] || 0) > 0).map(pf => ({ label: WS_PF[pf].cn, value: (W.pfHits || {})[pf] || 0, color: WS_PF[pf].hex }));
+  const barHtml = barItems.length ? HudCharts.bars(barItems, { max: Math.max(1, ...barItems.map(i => i.value)) }) : '<div class="empty ch-empty">本轮还没产出：光点会按平台累计在这里</div>';
+  const prog0 = wsProgress();
   el.innerHTML = `
   <div class="vtitle"><h2>平台搜索</h2><span>沿用获客雷达 1.0 的扫描器：用本机 Chrome 打开贴吧 / B站 / 知乎 / 小红书 / 抖音 / X 的公开搜索页，把「求推荐 / 报价 / 外包」类帖子收进来。只读标题、链接、作者、时间，不发消息、不碰私信。</span></div>
+
+  <div class="card pad ws-scopecard">
+    <div class="ws-scope-grid">
+      <div class="radar-stage ws-stage">
+        <canvas id="wsRadar" aria-label="平台扫描雷达"></canvas>
+        <div class="rd-corner tl"><span>JOBS</span><b id="wsScopeJobs">${Object.values(W.pfDone || {}).reduce((a, b) => a + b, 0)}/${W.pfJobs || 0}</b></div>
+        <div class="rd-corner tr${W.scanning ? ' live' : ''}" id="wsScopeState">${W.scanning ? 'SCANNING' : 'IDLE'}</div>
+        <div class="rd-corner bl"><span>本轮收进</span><b id="wsScopeCount">${W.leadCount || 0}</b></div>
+        <div class="rd-corner br"><span>耗时</span><b id="wsScopeTime">${fmtElapsed(W.runStart ? ((W.runEnd || Date.now()) - W.runStart) : 0)}</b></div>
+      </div>
+      <div class="ws-scope-mid">
+        <div class="ws-h"><b>扫描态势</b><span class="badge ${W.scanning ? 'b-ok' : 'b-none'}">${W.scanning ? '扫描中' : '待机'}</span><span class="badge b-none">${esc(W.query || '未设目标')}</span></div>
+        <div class="ws-target">当前目标 <b id="wsScopeQuery">${esc(W.query || '—')}</b></div>
+        <div class="ws-progress" title="按平台 × 搜索词估算"><i id="wsScopeFill" style="width:${prog0}%"></i></div>
+        <div class="ws-schiprow" id="wsScopePfs">${Object.keys(WS_PF).map(pf => {
+          const s = W.pfState[pf], hits = (W.pfHits || {})[pf] || 0;
+          const stText = s ? ({ ok: '有结果', run: '扫描中', needLogin: '要登录', needVerify: '要过验证', empty: '无结果', error: '出错' }[s.state] || s.state) : (W.pfs[pf] ? '待扫' : '未选');
+          return `<span class="ws-schip ${W.pfs[pf] ? 'on' : ''} ${s ? 'st-' + s.state : ''}" title="${esc(pf)} · ${esc(stText)}"><i style="background:${WS_PF[pf].hex}"></i><em>${WS_PF[pf].cn}</em><b>${hits}</b></span>`;
+        }).join('')}</div>
+        <div class="ws-scopenote">${W.scanning ? '扫描线穿过光点即命中：颜色对应平台，亮圈 = 高分（≥80）。' : '点「开始扫描」后雷达切到高速扫描，每抓到一条线索打一个光点；结束后的光点会保留在这里。'}</div>
+      </div>
+      <div class="ws-scope-right">
+        <div class="ws-rh"><b>本轮平台产出</b><span>${W.leadCount || 0} 条</span></div>
+        <div id="wsScopeBars">${barHtml}</div>
+        <div class="ws-rh" style="margin-top:8px"><b>得分分布</b><span>${W.runScores && W.runScores.length ? '本轮' : '库内平台线索'}</span></div>
+        <div id="wsScopeHist">${histHtml}</div>
+      </div>
+    </div>
+  </div>
+
   <div class="grid2 ws-grid">
     <div class="card pad">
       <div class="ws-h"><b>扫描器</b><span class="badge ${st && st.ok ? 'b-ok' : 'b-bad'}">${st && st.ok ? '运行中 · ' + st.port : '未启动'}</span><span class="badge b-none">${esc(scanState)}</span></div>
@@ -1377,7 +1587,19 @@ async function renderWebscan(el) {
   </div>`;
 
   const $b = (id) => el.querySelector('#' + id);
+  // 平台扫描雷达：扫描中高速转，结束后保留本轮光点
+  const wsRadar = mountRadar('ws', $b('wsRadar'), { mode: W.scanning ? 'active' : 'idle', size: 220, startAngle: -0.9, palette: Object.values(WS_PF).map(p => p.hex) });
+  if (wsRadar) {
+    (W.blips || []).slice(-28).forEach(b => wsRadar.blip(b, { quiet: true }));
+    if (W.scanning) wsRadar.burst(3);
+  }
   wsRefreshScan(el);
+  if (W.scanning) {
+    W.timer = setInterval(() => {
+      if (S.view !== 'v8' || !W.scanning) { clearInterval(W.timer); W.timer = null; return; }
+      const tm = $('#wsScopeTime', el); if (tm) tm.textContent = fmtElapsed(Date.now() - W.runStart);
+    }, 1000);
+  }
 
   // 扫描器按钮
   if ($b('wsStart')) $b('wsStart').addEventListener('click', async () => {
@@ -1479,6 +1701,10 @@ async function renderWebscan(el) {
 const LR = {
   render: (v) => render(v),
   async sync(platform) {
+    // 同步一开始就把总览雷达切到高速扫描，任务结束后 reRender 会按真实状态收回来
+    if (S.radars.ov) { S.radars.ov.setMode('active'); S.radars.ov.burst(3); }
+    const bd = document.querySelector('#ovRadarState');
+    if (bd) { bd.className = 'badge b-ok'; bd.textContent = '同步扫描中'; }
     try {
       const r = await api('/api/sources/sync', { method: 'POST', body: { platform } });
       startTask(r.taskId, async () => { toast('同步完成'); await reRender(); });
@@ -1498,12 +1724,13 @@ window.LR = LR;
     // 外观以服务端为准（清缓存/换浏览器不丢）；服务端没收过就沿用本地缓存并在启动时已套上
     const ap = st.settings.appearance;
     if (ap && ap.theme) {
-      const th = LRTheme.normalizeThemeId(ap.theme), ac = LRTheme.isValidHex(ap.accent) ? ap.accent : '';
-      LRTheme.apply(th, ac);
-      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: th, accent: ac })); } catch {}
+      const th = LRTheme.normalizeThemeId(ap.theme), ac = LRTheme.isValidHex(ap.accent) ? ap.accent : '', um = LRTheme.normalizeUiMode(ap.uiMode);
+      LRTheme.apply(th, ac, um);
+      try { localStorage.setItem(LRTheme.LS_KEY, JSON.stringify({ theme: th, accent: ac, uiMode: um })); } catch {}
     } else {
-      const now = LRTheme.current(); LRTheme.apply(now.themeId, now.accent); // 补上背景层
+      const now = LRTheme.current(); LRTheme.apply(now.themeId, now.accent, now.uiMode); // 补上背景层
     }
+    syncUiSwitch();
     await refreshHeader();
     const hash = (location.hash || '').replace('#', '');
     const start = /^v[0-8]$/.test(hash) ? hash : 'v0';
