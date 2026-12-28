@@ -5,22 +5,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
+import { createPlatformRegistry } from './platforms.mjs';
 
 const SCAN_PORT = Number(process.env.LR_WEBSCAN_PORT || 18766);
 const SCAN_HOST = '127.0.0.1';
 const SCAN_BASE = `http://${SCAN_HOST}:${SCAN_PORT}`;
 
-export const PF_CN = { tieba: '贴吧', bili: 'B站', zhihu: '知乎', xhs: '小红书', douyin: '抖音', x: 'X' };
-export const PF_HEX = { xhs: '#ff3d81', douyin: '#00e5ff', zhihu: '#3d7bff', x: '#e8f4ff', tieba: '#ffb020', bili: '#9fe8ff' };
-const PF_ORDER = ['tieba', 'bili', 'zhihu', 'xhs', 'douyin', 'x'];
-const SEARCH_URL = {
-  tieba: k => 'https://tieba.baidu.com/f/search/res?qw=' + encodeURIComponent(k),
-  bili: k => 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(k),
-  zhihu: k => 'https://www.zhihu.com/search?type=content&q=' + encodeURIComponent(k),
-  xhs: k => 'https://www.xiaohongshu.com/search_result?keyword=' + encodeURIComponent(k),
-  douyin: k => 'https://www.douyin.com/search/' + encodeURIComponent(k),
-  x: k => 'https://x.com/search?q=' + encodeURIComponent(k),
-};
 
 const STATE_NAME = { new: '新线索', contacted: '已触达', replied: '对方回了', quoted: '已报价', won: '谈成', hold: '搁置', lost: '放弃' };
 
@@ -74,6 +64,8 @@ function hasNode() {
 
 export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
   const dir = path.join(dataDir, 'webscan');
+  const platformReg = createPlatformRegistry({ dir });
+  const searchUrlOf = (pf, kw) => { const inf = platformReg.info(pf); return inf && inf.searchUrl ? inf.searchUrl.replace(/\{kw\}/g, encodeURIComponent(String(kw || ''))) : ''; };
   const script = path.join(appRoot, 'tools', 'scanner', 'scan.js');
   const leadsFile = path.join(dir, 'leads.json');
   const runsFile = path.join(dir, 'runs.json');
@@ -161,7 +153,7 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
     } finally { clearTimeout(timer); }
   }
 
-  function platformList() { return PF_ORDER.map(k => ({ pf: k, cn: PF_CN[k], hex: PF_HEX[k] })); }
+  function platformList() { return platformReg.list().map(p => ({ ...p, pf: p.id })); }
 
   async function status() {
     load();
@@ -170,7 +162,7 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
     return {
       ok: !!h, port: SCAN_PORT, baseUrl: SCAN_BASE, error: err,
       scanner: h ? { browser: h.browser, browserPath: h.browserPath, browserErr: h.browserErr || null, cdp: !!h.cdp, profile: h.profile, platforms: h.platforms || [] } : null,
-      platforms: platformList(), dataDir: dir,
+      platforms: platformList(), known: platformReg.known(), dataDir: dir,
       counts: { leads: db.leads.length, runs: runs.length },
       session: session || null,
     };
@@ -203,7 +195,8 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
     const touched = [];
     for (const raw of rawLeads) {
       const pf = String(raw.platform || raw.pf || '');
-      if (!PF_CN[pf]) continue;
+      const pfInf = platformReg.info(pf);
+      if (!pfInf) continue;
       const title = String(raw.title || '').trim().slice(0, 200);
       if (!title) continue;
       const url = String(raw.url || raw.postUrl || '').trim().slice(0, 500);
@@ -226,7 +219,7 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
         pf, title,
         snippet: String(raw.snippet || '').slice(0, 300),
         url,
-        searchUrl: SEARCH_URL[pf] ? SEARCH_URL[pf](hits[0] || payload.query || title) : '',
+        searchUrl: searchUrlOf(pf, hits[0] || payload.query || title), pfName: pfInf.cn || pf,
         authorName: String(raw.authorName || raw.author || '').slice(0, 60),
         forum: String(raw.forum || '').slice(0, 60),
         pubTime: Number.isFinite(Number(raw.pubTime)) && Number(raw.pubTime) > 0 ? Number(raw.pubTime) : null,
@@ -305,7 +298,7 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
     const head = ['编号', '平台', '标题', '摘要', '原帖链接', '作者', '版块', '发布时间', '抓取时间', '分数', '状态', '命中词', '检索词', '检索批次', '状态备注'];
     const lines = [head.map(qc).join(',')];
     for (const l of leads) {
-      lines.push([l.id, PF_CN[l.pf] || l.pf, l.title, l.snippet, l.url, l.authorName, l.forum || '', fmtT(l.pubTime), fmtT(l.ts), l.score, STATE_NAME[l.state] || l.state || '新线索', (l.hits || []).join(' / '), l.query || '', l.runId || '', l.note || ''].map(qc).join(','));
+      lines.push([l.id, (platformReg.info(l.pf) || {}).cn || l.pfName || l.pf, l.title, l.snippet, l.url, l.authorName, l.forum || '', fmtT(l.pubTime), fmtT(l.ts), l.score, STATE_NAME[l.state] || l.state || '新线索', (l.hits || []).join(' / '), l.query || '', l.runId || '', l.note || ''].map(qc).join(','));
     }
     return '\uFEFF' + lines.join('\r\n') + '\r\n';
   }
@@ -329,7 +322,8 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
       let touch = 0;
       for (const raw of arr) {
         const pf = String(raw.pf || raw.platform || '');
-        if (!PF_CN[pf]) { result.skipped++; continue; }
+        const pfInf = platformReg.info(pf);
+        if (!pfInf) { result.skipped++; continue; }
         const title = String(raw.title || '').trim().slice(0, 200);
         if (!title) { result.skipped++; continue; }
         const url = String(raw.postUrl || raw.url || '').trim().slice(0, 500);
@@ -355,7 +349,7 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
           pf, title,
           snippet: String(raw.snippet || '').slice(0, 300),
           url,
-          searchUrl: raw.searchUrl || (SEARCH_URL[pf] ? SEARCH_URL[pf](hits[0] || raw.query || title) : ''),
+          searchUrl: raw.searchUrl || searchUrlOf(pf, hits[0] || raw.query || title), pfName: pfInf.cn || pf,
           authorName: String(raw.authorName || raw.author || '').slice(0, 60),
           authorId: raw.authorId == null ? null : String(raw.authorId).slice(0, 60),
           forum: String(raw.forum || '').slice(0, 60),
@@ -434,5 +428,5 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
 
   function stop() { try { if (child) child.kill(); } catch {} child = null; }
 
-  return { status, ensure, probeSession, openLogin, importCookies, ingest, list, summary, setState, csv, importLegacy, stop, health, dir, SCAN_PORT };
+  return { status, ensure, probeSession, openLogin, importCookies, ingest, list, summary, setState, csv, importLegacy, stop, health, dir, SCAN_PORT, platforms: platformReg };
 }

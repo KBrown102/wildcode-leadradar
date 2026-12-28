@@ -325,6 +325,9 @@ async function renderSources(el) {
   const dy = d.douyin, wx = d.wechat, qq = d.qq;
   const rooms = d.rooms || [];
   const mon = rooms.filter(r => r.monitored);
+  const plats = d.platforms || [];
+  const presets = d.presets || [];
+  const hiddenBuiltins = d.hiddenBuiltins || [];
   const roomRows = rooms.map(r => `
     <tr class="${r.monitored ? '' : 'dim'}">
       <td>${esc(r.name)}</td>
@@ -335,7 +338,7 @@ async function renderSources(el) {
     </tr>`).join('');
 
   el.innerHTML = `
-  <div class="vtitle"><h2>多源接入</h2><span>群聊、评论区、搜索引擎都进同一个消息泵；当前能取数的是抖音群（DouyinDataReview）、微信群（WeFlow 服务）和 QQ 导出记录，评论区 / 搜索引擎 / 贴吧类公开页在「平台搜索」屏。</span></div>
+  <div class="vtitle"><h2>多源接入</h2><span>群聊、平台搜索都进同一个工作台；当前群聊能取数的是抖音群（DouyinDataReview）、微信群（WeFlow 服务）和 QQ 导出记录。评论区类还没接入；平台搜索的数据源可以在下面自己加、自己删。</span></div>
   <div class="srcgrid">
     <div class="srccard wide">
       <div class="sh">
@@ -415,16 +418,39 @@ async function renderSources(el) {
       </div>
     </div>
 
-    ${d.web.map(w => `
-    <div class="srccard">
+    <div class="srccard wide" id="dsCard">
       <div class="sh">
-        <div class="ic">${w.id === 'comment' ? I.chat : I.search}</div>
-        <div><div class="nm">${esc(w.name)}</div><div class="meta">${esc(w.desc)}</div></div>
-        <div class="tags"><span class="badge b-none">待接入</span></div>
+        <div class="ic">${I.radar}</div>
+        <div><div class="nm">数据源管理 · 平台搜索</div><div class="meta">自己加减平台搜索的数据源：比如 BOSS直聘、猎聘、豆瓣、微博……新增后直接出现在「平台搜索」里，可选、可登录、可扫描；删除只从列表移除，已经抓到的线索还在库里。</div></div>
+        <div class="tags"><span class="badge b-info">${plats.length} 个平台</span><button class="btn sm acc" id="btnAddDs">＋ 添加数据源</button></div>
       </div>
-      <div class="meta">${esc(w.note)}</div>
-      <div class="acts"><span class="badge b-none">后续版本接入</span></div>
-    </div>`).join('')}
+      <div id="dsForm" class="dsform" style="display:none">
+        <div class="dspresets" id="dsPresets">
+          ${presets.map(p => `<button type="button" class="btn sm" data-dspreset="${esc(p.key)}" title="${esc(p.tip || '')}">${esc(p.cn)}</button>`).join('')}
+          <button type="button" class="btn sm" data-dspreset="">空白自定义</button>
+        </div>
+        <div class="dsgrid">
+          <div><label>名称 *</label><input class="input" id="dsName" placeholder="比如：BOSS直聘" maxlength="24" style="width:100%"></div>
+          <div><label>主题色</label><input class="input" id="dsColor" type="color" value="#18c8b8" style="width:100%;height:32px;padding:2px 4px"></div>
+          <div style="grid-column:1/-1"><label>搜索地址模板 *（用 {kw} 代表关键词）</label><input class="input" id="dsUrl" placeholder="https://www.zhipin.com/web/geek/job?query={kw}" style="width:100%"></div>
+          <div><label>登录页地址（可选）</label><input class="input" id="dsLogin" placeholder="https://www.zhipin.com/" style="width:100%"></div>
+          <div><label>登录 Cookie 名（可选，逗号分隔）</label><input class="input" id="dsCookies" placeholder="例如 __zp_stoken__, zp_at" style="width:100%"></div>
+        </div>
+        <div class="meta" id="dsTip" style="margin-top:8px;font-size:11.5px;color:var(--muted)">选上面的模板可一键填好（BOSS直聘用专用抽取规则，其余按通用链接抽取）；也可以自己填任意站点搜索地址。保存后到「平台搜索」勾选它就能扫。</div>
+        <div class="actrow" style="margin-top:10px"><button class="btn sm acc" id="btnSaveDs">保存数据源</button><button class="btn sm" id="btnCancelDs">取消</button></div>
+      </div>
+      <div class="scroll-y" style="margin-top:10px">
+        <table class="gtbl"><thead><tr><th>数据源</th><th>搜索地址</th><th class="r">操作</th></tr></thead><tbody>
+          ${plats.map(p => `<tr>
+            <td><span class="pf-chip" style="--pf:${p.hex}">${esc(p.cn)}</span> ${p.builtin ? '<span class="badge b-none">内置</span>' : '<span class="badge b-info">自定义</span>'}${p.extractPreset === 'boss' ? '<span class="badge b-soft">专用抽取</span>' : ''}</td>
+            <td style="max-width:360px"><code style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px" title="${esc(p.searchUrl)}">${esc(p.searchUrl)}</code></td>
+            <td class="r" style="white-space:nowrap"><button class="btn sm" data-go="v8">去平台搜索</button> <button class="btn sm danger" data-del-pf="${esc(p.id)}" data-pfname="${esc(p.cn)}">删除</button></td>
+          </tr>`).join('') || '<tr><td colspan="3" class="empty">一个平台都没有了：点右上角「添加数据源」加回来</td></tr>'}
+        </tbody></table>
+      </div>
+      ${hiddenBuiltins.length ? `<div class="meta" style="margin-top:8px">已删掉的内置平台：${hiddenBuiltins.map(h => `<button class="btn sm" data-restore-pf="${esc(h.id)}" style="margin-left:4px">恢复 ${esc(h.cn)}</button>`).join('')}</div>` : ''}
+      <div class="meta" style="margin-top:8px;font-size:11.5px;color:var(--muted)">要登录才能看的平台（BOSS直聘、小红书、知乎等）：添加后到「平台搜索」对应那一行点「登录」，在专用浏览器里登一次再扫；遇到验证码会停下来让你手动过。</div>
+    </div>
   </div>`;
 
   bindGo(el);
@@ -447,6 +473,55 @@ async function renderSources(el) {
     try {
       await api('/api/rooms/toggle', { method: 'POST', body: { platform: 'wechat', roomId: b.dataset.wroom, monitored: b.dataset.wmd === '1' } });
       toast(b.dataset.wmd === '1' ? '已恢复监听；重新同步会把最近的群消息补进来' : '已暂停监听');
+      await reRender();
+    } catch (e) { toast(e.message); }
+  }));
+
+  // —— 数据源管理：添加 / 删除 / 恢复内置平台 ——
+  const dsForm = $b('dsForm');
+  let dsPreset = '';
+  $b('btnAddDs').addEventListener('click', () => {
+    dsForm.style.display = dsForm.style.display === 'none' ? '' : 'none';
+    if (dsForm.style.display !== 'none') { const nm = $b('dsName'); if (nm) nm.focus(); }
+  });
+  $b('btnCancelDs').addEventListener('click', () => { dsForm.style.display = 'none'; });
+  el.querySelectorAll('[data-dspreset]').forEach(btn => btn.addEventListener('click', () => {
+    const key = btn.dataset.dspreset;
+    const p = presets.find(x => x.key === key) || null;
+    dsPreset = p ? p.key : '';
+    $b('dsName').value = p ? p.cn : '';
+    $b('dsUrl').value = p ? p.searchUrl : '';
+    $b('dsLogin').value = p ? (p.loginUrl || '') : '';
+    $b('dsColor').value = p && /^#[0-9a-fA-F]{6}$/.test(p.hex || '') ? p.hex : '#18c8b8';
+    $b('dsCookies').value = p ? (p.cookieNames || []).join(', ') : '';
+    $b('dsTip').textContent = p ? (p.tip || '已按模板填好，可以直接保存或改搜索地址') : '自己填任意站点的搜索地址；地址里用 {kw} 代表关键词，不知道填什么就先选个模板看格式。';
+  }));
+  $b('btnSaveDs').addEventListener('click', async () => {
+    const cn = $b('dsName').value.trim();
+    const searchUrl = $b('dsUrl').value.trim();
+    if (!cn) { toast('先填数据源名称'); return; }
+    if (!searchUrl || !searchUrl.includes('{kw}')) { toast('搜索地址里要用 {kw} 当关键词占位符，比如 ?q={kw}', 3200); return; }
+    try {
+      const r = await api('/api/webscan/platforms', { method: 'POST', body: {
+        cn, searchUrl, loginUrl: $b('dsLogin').value.trim(), hex: $b('dsColor').value.trim(),
+        cookieNames: $b('dsCookies').value.split(/[\s,，]+/).map(x => x.trim()).filter(Boolean),
+        preset: dsPreset, extractPreset: dsPreset === 'boss' ? 'boss' : 'generic',
+      } });
+      toast(`已添加数据源：${r.platform.cn}。去「平台搜索」勾选它就能扫`, 3600);
+      await reRender();
+    } catch (e) { toast(e.message, 3600); }
+  });
+  el.querySelectorAll('[data-del-pf]').forEach(btn => btn.addEventListener('click', async () => {
+    try {
+      const r = await api('/api/webscan/platforms/' + encodeURIComponent(btn.dataset.delPf), { method: 'DELETE' });
+      toast(r.hiddenBuiltin ? `已删除内置平台「${btn.dataset.pfname}」，需要时可在下方恢复` : `已删除数据源「${btn.dataset.pfname}」`, 3200);
+      await reRender();
+    } catch (e) { toast(e.message); }
+  }));
+  el.querySelectorAll('[data-restore-pf]').forEach(btn => btn.addEventListener('click', async () => {
+    try {
+      await api('/api/webscan/platforms/restore', { method: 'POST', body: { id: btn.dataset.restorePf } });
+      toast('已恢复内置平台');
       await reRender();
     } catch (e) { toast(e.message); }
   }));
@@ -1250,10 +1325,32 @@ async function renderSet(el) {
 
 
 // ================= ⑧ 平台搜索（获客雷达 1.0 / 2.0 合并） =================
-const WS_PF = {
+const WS_PF_DEFAULT = {
   tieba: { cn: '贴吧', hex: '#ffb020' }, bili: { cn: 'B站', hex: '#9fe8ff' }, zhihu: { cn: '知乎', hex: '#3d7bff' },
   xhs: { cn: '小红书', hex: '#ff3d81' }, douyin: { cn: '抖音', hex: '#00e5ff' }, x: { cn: 'X', hex: '#e8f4ff' },
 };
+// 当前启用的平台（后端 /api/webscan/status 的 platforms 动态填充，支持在「多源接入」里加/删）
+let WS_PF = { ...WS_PF_DEFAULT };
+// 所有见过的平台（含已删除的），用来给历史线索兜底显示平台名
+const WS_KNOWN = { ...WS_PF_DEFAULT };
+function wsApplyPlatforms(list, known) {
+  const arr = Array.isArray(list) ? list : Object.entries(WS_PF_DEFAULT).map(([id, p]) => ({ id, cn: p.cn, hex: p.hex }));
+  for (const k of Object.keys(WS_PF)) delete WS_PF[k];
+  for (const p of arr) {
+    const id = p.id || p.pf; if (!id) continue;
+    WS_PF[id] = { cn: p.cn || id, hex: p.hex || '#8a95a6' };
+    WS_KNOWN[id] = WS_PF[id];
+  }
+  for (const p of (known || [])) {
+    const id = p.id || p.pf; if (!id) continue;
+    if (!WS_KNOWN[id]) WS_KNOWN[id] = { cn: p.cn || id, hex: p.hex || '#8a95a6' };
+  }
+  const W = S.webscan;
+  for (const id of Object.keys(WS_PF)) {
+    if (W.pfs[id] === undefined) W.pfs[id] = !['douyin', 'x'].includes(id);
+  }
+  if (W.pf && !WS_PF[W.pf]) W.pf = '';
+}
 const WS_STATE = { new: '新线索', contacted: '已触达', replied: '对方回了', quoted: '已报价', won: '谈成', hold: '搁置', lost: '放弃' };
 const WS_EXPAND = [
   { test: /小程序|网站|官网|建站/i, kws: ['求推荐 小程序开发', '小程序 报价 多少钱', '有没有人做 网站', '外包 小程序 预算'] },
@@ -1275,7 +1372,7 @@ function wsExpand(text) {
   }
   return [...new Set(out)].slice(0, 8);
 }
-const pfBadge = (pf) => `<span class="pf-chip" style="--pf:${(WS_PF[pf] || {}).hex || '#8a95a6'}">${esc((WS_PF[pf] || {}).cn || pf)}</span>`;
+const pfBadge = (pf) => { const p = WS_PF[pf] || WS_KNOWN[pf] || {}; return `<span class="pf-chip" style="--pf:${p.hex || '#8a95a6'}">${esc(p.cn || pf)}</span>`; };
 
 function wsLog(line, level) {
   const W = S.webscan;
@@ -1413,6 +1510,7 @@ async function renderWebscan(el) {
   let st = null;
   try { st = await api('/api/webscan/status'); } catch (e) { st = { ok: false, error: e.message, platforms: [] }; }
   W.status = st;
+  wsApplyPlatforms(st && st.platforms, st && st.known);
   if (st && st.session) W.session = st.session;
   if (!W.kws.length) { W.kws = wsExpand(W.query); W.kwsSel = W.kws.map(() => true); }
 
@@ -1476,7 +1574,7 @@ async function renderWebscan(el) {
   const barHtml = barItems.length ? HudCharts.bars(barItems, { max: Math.max(1, ...barItems.map(i => i.value)) }) : '<div class="empty ch-empty">本轮还没产出：光点会按平台累计在这里</div>';
   const prog0 = wsProgress();
   el.innerHTML = `
-  <div class="vtitle"><h2>平台搜索</h2><span>沿用获客雷达 1.0 的扫描器：用本机 Chrome 打开贴吧 / B站 / 知乎 / 小红书 / 抖音 / X 的公开搜索页，把「求推荐 / 报价 / 外包」类帖子收进来。只读标题、链接、作者、时间，不发消息、不碰私信。</span></div>
+  <div class="vtitle"><h2>平台搜索</h2><span>沿用获客雷达 1.0 的扫描器：用本机 Chrome 打开各平台公开搜索页，把「求推荐 / 报价 / 外包」类帖子收进来。只读标题、链接、作者、时间，不发消息、不碰私信。平台列表来自「多源接入 → 数据源管理」，可以自己加 BOSS直聘 等。</span></div>
 
   <div class="card pad ws-scopecard">
     <div class="ws-scope-grid">
@@ -1520,7 +1618,7 @@ async function renderWebscan(el) {
         <button class="btn sm dark" id="wsImportCookies">导入本机 Chrome 登录态</button>
       </div>
       <div class="ws-pfs">${pfRows}</div>
-      <div class="ws-tip">贴吧、B站不登录也能扫。知乎 / 小红书 / 抖音 / X 点对应行「登录」，在弹出的专用浏览器里登录一次（和日常 Chrome 互不影响），登录完关掉那个窗口，回来点「检测登录态」。</div>
+      <div class="ws-tip">贴吧、B站不登录也能扫。其它平台（知乎 / 小红书 / 抖音 / X，以及自己添加的 BOSS直聘、豆瓣、微博等）点对应行「登录」，在弹出的专用浏览器里登录一次（和日常 Chrome 互不影响），登录完关掉那个窗口，回来点「检测登录态」。</div>
     </div>
 
     <div class="card pad">

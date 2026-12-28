@@ -109,13 +109,10 @@ export function createApp({ rootDir, dataDir, port = 47890 } = {}) {
         const wx = await wechatStatus(store.settings);
         const qq = qqStatus();
         const rooms = Object.values(store.sources.douyin.rooms || {}).sort((a, b) => (b.monitored - a.monitored) || (b.count - a.count));
-        const web = [
-          { id: 'comment', name: '评论区（抖音 / 小红书）', platform: 'comment', state: 'planned', desc: '专用 Chrome 登录态抓博主评论区，找「求推荐/怎么收费/同款」这类留言', note: '待接入：接入后和群聊走同一个泵' },
-          { id: 'search', name: '搜索引擎 / 贴吧 / B站', platform: 'search', state: 'planned', desc: 'Scrapling 抓公开页，2.0 版本的扫描器已验证贴吧/B站可用', note: '待接入：依赖 Python + Scrapling（环境与工具里可安装）' },
-        ];
         const wxRooms = Object.values(store.sources.wechat.rooms || {}).sort((a, b) => (b.monitored - a.monitored) || ((b.last || 0) - (a.last || 0)));
         return sendJson(res, 200, {
-          douyin: dy, wechat: wx, qq, web, rooms, wechatRooms: wxRooms,
+          douyin: dy, wechat: wx, qq, rooms, wechatRooms: wxRooms,
+          platforms: webscan.platforms.list(), presets: webscan.platforms.presets(), hiddenBuiltins: webscan.platforms.hiddenBuiltins(),
           lastSyncAt: store.sources.douyin.lastSyncAt || null,
           wechatLastSyncAt: store.sources.wechat.lastSyncAt || null,
           bg, settings: { scanDays: store.settings.scanDays, roomKeyword: store.settings.roomKeyword, autoSync: store.settings.autoSync, syncIntervalMin: store.settings.syncIntervalMin },
@@ -322,6 +319,29 @@ export function createApp({ rootDir, dataDir, port = 47890 } = {}) {
       }
 
       // ---------- 平台搜索（获客雷达 1.0 / 2.0 合并） ----------
+      if (method === 'GET' && p === '/api/webscan/platforms') {
+        return sendJson(res, 200, { platforms: webscan.platforms.list(), presets: webscan.platforms.presets(), hiddenBuiltins: webscan.platforms.hiddenBuiltins() });
+      }
+      if (method === 'POST' && p === '/api/webscan/platforms') {
+        const body = await readBody(req);
+        try {
+          const platform = webscan.platforms.save(body);
+          return sendJson(res, 200, { ok: true, platform, platforms: webscan.platforms.list(), hiddenBuiltins: webscan.platforms.hiddenBuiltins() });
+        } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      }
+      if (method === 'POST' && p === '/api/webscan/platforms/restore') {
+        const body = await readBody(req);
+        try {
+          webscan.platforms.restore(body.id);
+          return sendJson(res, 200, { ok: true, platforms: webscan.platforms.list(), hiddenBuiltins: webscan.platforms.hiddenBuiltins() });
+        } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      }
+      if (method === 'DELETE' && (mm = p.match(/^\/api\/webscan\/platforms\/([^/]+)$/))) {
+        try {
+          const r = webscan.platforms.remove(decodeURIComponent(mm[1]));
+          return sendJson(res, 200, { ...r, platforms: webscan.platforms.list(), hiddenBuiltins: webscan.platforms.hiddenBuiltins() });
+        } catch (e) { return sendJson(res, 400, { error: e.message }); }
+      }
       if (method === 'GET' && p === '/api/webscan/status') return sendJson(res, 200, await webscan.status());
       if (method === 'POST' && p === '/api/webscan/ensure') {
         try { const h = await webscan.ensure(); return sendJson(res, 200, { ok: true, scanner: h }); }

@@ -261,6 +261,108 @@ const ADAPTER = {
   }
 };
 
+/* ---------------- 自定义平台：从 data/webscan/platforms.json 现读，加/删后下次扫描立即生效 ---------------- */
+const PLATFORMS_F = path.join(DATA_DIR, 'platforms.json');
+function loadPlatformState() {
+  try {
+    const j = JSON.parse(fs.readFileSync(PLATFORMS_F, 'utf8')) || {};
+    return {
+      custom: Array.isArray(j.custom) ? j.custom.filter(x => x && x.id && x.cn && x.searchUrl) : [],
+      hidden: Array.isArray(j.hidden) ? j.hidden : []
+    };
+  } catch (_) { return { custom: [], hidden: [] }; }
+}
+function pageExtractExpr(preset) {
+  function inPage(preset) {
+    const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+    const abs = h => { try { return new URL(h, location.href).href; } catch (_) { return h || ''; } };
+    let out = [];
+    if (preset === 'boss') {
+      let cards = [...document.querySelectorAll('.job-card-wrapper, .job-card-box, li.job-card-wrapper')];
+      if (!cards.length) cards = [...document.querySelectorAll('[class*="job-card"]')].filter(c => c.querySelector('a[href*="/job_detail/"]'));
+      const seen = new Set();
+      for (const c of cards) {
+        const a = c.querySelector('a[href*="/job_detail/"]') || c.querySelector('a[href]');
+        if (!a) continue;
+        const href = abs(a.getAttribute('href') || '');
+        if (!href || seen.has(href)) continue;
+        const t = c.querySelector('.job-name, .job-title, [class*="job-name"], [class*="job-title"]');
+        const sal = c.querySelector('.salary, [class*="salary"]');
+        const co = c.querySelector('.company-name, [class*="company-name"], .company-info .name');
+        const area = c.querySelector('.job-area, [class*="job-area"]');
+        const tags = [...c.querySelectorAll('.tag-list li, [class*="tag-list"] li, [class*="tag-list"] span')].map(x => clean(x.innerText)).filter(Boolean).slice(0, 5);
+        const title = clean(t ? t.innerText : '') || clean(a.innerText).slice(0, 90);
+        if (!title) continue;
+        seen.add(href);
+        out.push({
+          title,
+          snippet: [clean(sal ? sal.innerText : ''), tags.join(' ')].filter(Boolean).join(' · ').slice(0, 220),
+          url: href,
+          author: co ? clean(co.innerText).slice(0, 50) : '',
+          forum: area ? clean(area.innerText).slice(0, 30) : '',
+          date: ''
+        });
+      }
+    } else {
+      const bad = /login|signin|register|passport|download|about|help|privacy|agreement|javascript:|mailto:|tel:/i;
+      const anchors = [...document.querySelectorAll('a[href]')];
+      const seen = new Set();
+      for (const a of anchors) {
+        const href = abs(a.getAttribute('href') || '');
+        if (!/^https?:/i.test(href) || bad.test(href)) continue;
+        if (href.split('#')[0] === location.href.split('#')[0]) continue;
+        const title = clean(a.innerText || a.getAttribute('title') || a.getAttribute('aria-label') || '').slice(0, 120);
+        if (title.length < 6 || title.length > 120) continue;
+        if (seen.has(href)) continue;
+        const box = a.closest('li, article, .item, .result, .card, .search-item, [class*="item"]') || a.parentElement;
+        const snip = clean(box ? box.innerText : '').replace(title, '').trim().slice(0, 200);
+        seen.add(href);
+        out.push({ title, snippet: snip, url: href, author: '', forum: '', date: '' });
+        if (out.length >= 35) break;
+      }
+    }
+    return JSON.stringify({ items: out, count: out.length, pageTitle: document.title, text: (document.body.innerText || '').slice(0, 200) });
+  }
+  return '(' + inPage.toString() + ')(' + JSON.stringify(preset === 'boss' ? 'boss' : 'generic') + ')';
+}
+function originOfUrl(u) {
+  try { return new URL(String(u || '').replace(/\{kw\}/g, 'k')).origin; } catch (_) { return ''; }
+}
+function customAdapter(c) {
+  const url = String(c.searchUrl || '');
+  const warm = c.warm || originOfUrl(c.loginUrl || url);
+  const ex = c.extractPreset || c.preset || 'generic';
+  return {
+    cn: c.cn,
+    warm,
+    url: kw => url.replace(/\{kw\}/g, encodeURIComponent(kw)),
+    extract: pageExtractExpr(ex),
+    loginWords: ex === 'boss' ? ['登录/注册', '立即登录', '登录后查看', '请先登录'] : []
+  };
+}
+function buildRegistry() {
+  const st = loadPlatformState();
+  const hidden = new Set(st.hidden);
+  const adapter = {}, cookies = {};
+  for (const k of Object.keys(ADAPTER)) {
+    if (hidden.has(k)) continue;
+    adapter[k] = ADAPTER[k];
+    if (PF_COOKIE[k]) cookies[k] = PF_COOKIE[k];
+  }
+  for (const c of st.custom) {
+    if (!c || !c.id || !c.searchUrl || adapter[c.id] || ADAPTER[c.id]) continue;
+    adapter[c.id] = customAdapter(c);
+    const host = String(c.host || '').replace(/^www\./i, '').toLowerCase() || originOfUrl(c.loginUrl || c.searchUrl).replace(/^https?:\/\//i, '');
+    cookies[c.id] = {
+      cn: c.cn,
+      hosts: host ? host.split(',').map(x => x.trim()).filter(Boolean) : [],
+      names: Array.isArray(c.cookieNames) ? c.cookieNames : [],
+      login: c.loginUrl || c.warm || ('https://' + host)
+    };
+  }
+  return { adapter, cookies };
+}
+
 const BLOCK_WORDS = ['安全验证', '验证码', '安全限制', '存在风险', '请求存在异常', '访问频繁', '请完成下方验证', '异常访问'];
 const LOGIN_WORDS = ['扫码登录', '请先登录', '登录后查看', '登录后你可以', '立即登录'];
 
@@ -416,12 +518,13 @@ async function waitReady(browser, sessionId, expr, ms) {
   return { res: last || { items: [], count: 0, pageTitle: '', text: '' }, waited: Date.now() - t0 };
 }
 
-async function scanOne(browser, pf, kw, pace) {
-  const ad = ADAPTER[pf];
+async function scanOne(browser, pf, kw, pace, adapterMap) {
+  const ad = (adapterMap || ADAPTER)[pf];
   const tab = await newTab(browser, ad.url(kw));
   const { res, waited } = await waitReady(browser, tab.sessionId, ad.extract, pace.ready);
   if (!res) return { state: 'error', msg: '抽取失败', items: [] };
-  const state = judgePage(res, ad.cn);
+  let state = judgePage(res, ad.cn);
+  if (state === 'empty' && res.count === 0 && Array.isArray(ad.loginWords) && ad.loginWords.some(w => ((res.text || '') + ' ' + (res.pageTitle || '')).includes(w))) state = 'needLogin';
   // 要登录 / 要过验证时把标签页留在浏览器里，让人手动处理（验证闸门）
   const keep = state === 'needVerify' || state === 'needLogin';
   if (!keep) { try { await browser.send('Target.closeTarget', { targetId: tab.targetId }); } catch (_) {} }
@@ -467,9 +570,10 @@ async function runJob(job, emit) {
   emit('log', '已接上专用浏览器（端口 ' + CDP_PORT + '）', 'd');
   const browser = await connect(ver.webSocketDebuggerUrl);
 
+  const REG = job.adapter || ADAPTER;
   try {
     for (const pf of job.platforms) {
-      const ad = ADAPTER[pf];
+      const ad = REG[pf];
       if (!ad) { emit('log', '跳过未知平台 ' + pf, 'w'); continue; }
       stats.byPf[pf] = 0;
       emit('status', { platform: pf, state: 'run', msg: ad.cn + ' 开始' });
@@ -486,7 +590,7 @@ async function runJob(job, emit) {
         const kw = kws[i];
         emit('log', '查 ' + ad.cn + '：' + kw);
         let r;
-        try { r = await withTimeout(scanOne(browser, pf, kw, pace), pace.ready + 14000, '单页超时'); }
+        try { r = await withTimeout(scanOne(browser, pf, kw, pace, REG), pace.ready + 14000, '单页超时'); }
         catch (e) {
           if (pf === 'x' && /超时/.test(e.message)){
             emit('status', { platform: pf, state: 'needLogin', msg: 'X 未登录（看到登录墙）' });
@@ -583,19 +687,22 @@ function diskCookies() {
 }
 
 async function probeSession(platforms) {
+  const reg = buildRegistry();
+  const COOK = reg.cookies;
   let source = 'disk', cookies = null, warn = null;
   try { cookies = await cdpAllCookies(); source = 'cdp'; }
   catch (_) { try { cookies = diskCookies(); } catch (e) { warn = e.message; } }
-  const keys = Array.isArray(platforms) && platforms.length ? platforms : Object.keys(PF_COOKIE);
+  const keys = Array.isArray(platforms) && platforms.length ? platforms : Object.keys(COOK);
   if (!cookies) {
     const out = {};
-    keys.forEach(k => { if (PF_COOKIE[k]) out[k] = { cn: PF_COOKIE[k].cn, ok: false, name: null }; });
+    keys.forEach(k => { if (COOK[k]) out[k] = { cn: COOK[k].cn, ok: false, name: null }; });
     return { platforms: out, source: 'none', profile: PROFILE, warn: warn || '专用 profile 还没有 cookie 库，先点某个平台的「登录」开一次窗口' };
   }
   const out = {};
   keys.forEach(k => {
-    const p = PF_COOKIE[k];
+    const p = COOK[k];
     if (!p) return;
+    if (!p.names || !p.names.length) { out[k] = { cn: p.cn, ok: false, name: null }; return; }
     let hit = null;
     for (const c of cookies) {
       if (!p.names.includes(c.name)) continue;
@@ -625,7 +732,7 @@ function killPid(pid){
 }
 
 async function openLoginWindow(pf) {
-  const p = PF_COOKIE[pf];
+  const p = buildRegistry().cookies[pf];
   const url = p ? p.login : 'about:blank';
   if (!CHROME) return { ok: false, err: BROWSER.err || '没找到浏览器' };
 
@@ -744,7 +851,7 @@ const server = http.createServer(async (req, res) => {
     let cdp = false;
     try { cdp = !!(await cdpVersion()); } catch (_) {}
     res.writeHead(200, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, HEAD));
-    return res.end(JSON.stringify({ ok: true, cdp, profile: PROFILE, dataDir: DATA_DIR, port: PORT, platforms: Object.keys(ADAPTER),
+    return res.end(JSON.stringify({ ok: true, cdp, profile: PROFILE, dataDir: DATA_DIR, port: PORT, platforms: Object.keys(buildRegistry().adapter),
       browser: BROWSER.name, browserPath: CHROME, browserErr: BROWSER.err || null }));
   }
 
@@ -882,7 +989,8 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/scan') {
     const q = u.searchParams.get('query') || '小程序 报价';
     const kws = (u.searchParams.get('kws') || q).split(',').map(s => s.trim()).filter(Boolean).slice(0, 8);
-    const platforms = (u.searchParams.get('platforms') || 'tieba,bili').split(',').map(s => s.trim()).filter(k => ADAPTER[k]);
+    const REG = buildRegistry().adapter;
+    const platforms = (u.searchParams.get('platforms') || 'tieba,bili').split(',').map(s => s.trim()).filter(k => REG[k]);
     const pace = u.searchParams.get('pace') || 'normal';
     const maxKw = Math.max(1, Math.min(6, Number(u.searchParams.get('maxKw') || 4)));
 
@@ -894,7 +1002,7 @@ const server = http.createServer(async (req, res) => {
     };
     const hb = setInterval(() => res.write(': keep\n\n'), 15000);
     emit('log', '收到任务：' + q + '（' + platforms.length + ' 平台 / ' + kws.length + ' 词）');
-    runJob({ query: q, kws, platforms, pace, maxKw }, emit)
+    runJob({ query: q, kws, platforms, pace, maxKw, adapter: REG }, emit)
       .catch(e => emit('log', '任务失败：' + e.message, 'w'))
       .finally(() => { clearInterval(hb); try { res.end(); } catch (_) {} });
     req.on('close', () => clearInterval(hb));

@@ -919,3 +919,10 @@ textarea.input { width: 100%; resize: vertical; min-height: 56px; line-height: 1
   .ch-colbar i, .ch-bt i, .ch-hbar i, .compbar i, .ws-progress i { animation: none; }
   .rd-corner.tr.live, .ws-schip.st-run { animation: none; }
 }
+
+/* ---- 数据源管理（多源接入 · 添加/删除平台搜索数据源） ---- */
+.dsform { margin-top: 12px; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius-card, 12px); background: rgba(255, 255, 255, 0.025); }
+.dsform .dspresets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 11px; }
+.dsform .dsgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.dsform label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+@media (max-width: 900px) { .dsform .dsgrid { grid-template-columns: 1fr; } }
