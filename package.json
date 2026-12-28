@@ -1,7 +1,7 @@
 {
   "name": "wildcode-leadradar",
   "productName": "WildCode 获客雷达",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "WildCode 获客雷达 (WildCodeLeadRadar)：多源群聊与平台搜索获客 → 规则粗筛 → AI 需求识别 → 线索收件箱 → 人工触达 → 每日简报",
   "author": "WildCode",
   "license": "UNLICENSED",

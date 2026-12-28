@@ -8,14 +8,22 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 - 桌面壳：Electron 45.8.2（无边框窗口、自绘窗口按钮、右下角系统托盘；内置本地 HTTP 服务，端口 47890 起）
 - 后端：Node（无第三方依赖，`node:sqlite` 读抖音群消息库）
 - 前端：原生 HTML/CSS/JS，无构建步骤
-- 版本：3.0.0
+- 版本：3.1.0
+
+## v3.1.0 更新
+
+- 平台搜索数据源可手动添加 / 删除：内置 6 个平台删除后从列表隐藏、可随时恢复；新增 BOSS直聘 / 猎聘 / 智联招聘 / 豆瓣 / 微博 模板与空白自定义（搜索地址里用 `{kw}` 当关键词占位符）。新增平台直接出现在「平台搜索」里，可选、可登录、可扫描；删除平台不删已经抓到的线索。
+- BOSS直聘用职位卡片专用抽取规则，其余按通用结果链接抽取；遇到登录墙或安全验证会停在「要过验证」，让用户手动处理后再扫。
+- 扫描器每次扫描现读 `data/webscan/platforms.json`，加删数据源不用重启。
+- 去掉 HUD 双界面模式，统一为单工作台界面；总览雷达、平台扫描态势雷达和统计图表保留。
+- 修复已保存的设置项读取时被默认值覆盖的问题。
 
 ## 怎么拿到和启动
 
 | 方式 | 操作 | 说明 |
 | --- | --- | --- |
-| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.0.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；**点关闭会收进右下角托盘**，同步与消息泵继续后台跑，从托盘菜单退出 |
-| 便携版 | 直接双击 `WildCode-LeadRadar-3.0.0-portable.exe` | 免安装；首次启动会自解压，比安装版慢一点 |
+| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.1.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；**点关闭会收进右下角托盘**，同步与消息泵继续后台跑，从托盘菜单退出 |
+| 便携版 | 直接双击 `WildCode-LeadRadar-3.1.0-portable.exe` | 免安装；首次启动会自解压，比安装版慢一点 |
 | 源码 · 桌面窗口 | 双击 `启动获客雷达.bat` | 需要目录里有 `node_modules\electron\dist\electron.exe`；窗口标题「WildCode 获客雷达」 |
 | 源码 · 浏览器模式 | 双击 `浏览器方式启动.bat` | 起本地服务，就绪后自动用默认浏览器打开 `http://127.0.0.1:47890` |
 | 源码 · 命令行 | `npm install` 后 `npm start` / `node server/index.mjs` | 调试用；`npm start` 走 Electron |
@@ -104,8 +112,8 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 前置：Node 18+（推荐 22+），`npm install`（会装 Electron 和 electron-builder；国内网络可在命令前设 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 和 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`）。
 
 - 双击 `打版.bat`，或命令行 `npm run dist`：在 `release/` 下生成两个产物
-  - `WildCode-LeadRadar-Setup-3.0.0.exe`：NSIS 安装版（x64，可选安装目录，桌面 + 开始菜单快捷方式，卸载保留数据）
-  - `WildCode-LeadRadar-3.0.0-portable.exe`：便携版（x64，双击即用）
+  - `WildCode-LeadRadar-Setup-3.1.0.exe`：NSIS 安装版（x64，可选安装目录，桌面 + 开始菜单快捷方式，卸载保留数据）
+  - `WildCode-LeadRadar-3.1.0-portable.exe`：便携版（x64，双击即用）
 - 只解包不压安装包：`npm run pack`（产物在 `release/win-unpacked`，方便本地验证）。
 - 打包配置在 `electron-builder.json`：关闭 asar（保持真实文件，`server/*.mjs` 动态 import 和 `tools` 下的 exe/脚本可直接 spawn）；打包内容只含程序文件，外加 `tools/scanner` 和 `tools/DouyinDataReview`；**不含** `data/`、`截图*/`、`tools/downloads`。
 - 内置的 DouyinDataReview 有 466 MB 左右，所以安装包/便携版体积在数百 MB 量级，属预期。
