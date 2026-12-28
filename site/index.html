@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WildCode 获客雷达 — 把群聊和平台里的需求，扫成能跟进的线索 | 野码</title>
+<meta name="description" content="WildCode 获客雷达是 WildCode 野码出品的 Windows 桌面获客工作台：接入抖音群、微信群、QQ 群导入与平台公开搜索，经规则粗筛和 AI 需求识别，收进线索收件箱，辅助人工触达与每日简报。数据只存本机，不主动私信。">
+<meta property="og:title" content="WildCode 获客雷达 — 把群聊和平台里的需求，扫成能跟进的线索">
+<meta property="og:description" content="多源接入、规则粗筛、AI 需求识别、线索收件箱、人工触达、每日简报，再加平台公开搜索扫描。本地运行，数据不上传，不自动私信。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://leadradar.wildcode.cn/">
+<link rel="icon" type="image/png" href="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/icon-leadradar.png?v=1">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Syne:wght@500;600;700;800&family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap">
+<style>
+/* ============ 基础 ============ */
+:root{
+  --bg:#0A0A0E;
+  --bg-2:#120F15;
+  --ink:#FFF3F4;
+  --dim:#BBA9AE;
+  --faint:#7E6C72;
+  --coral:#FF5C7A;
+  --coral-hi:#FF9FB0;
+  --gold:#E8C56B;
+  --line:rgba(255,222,228,.1);
+  --line-soft:rgba(255,222,228,.06);
+  --card:rgba(24,17,21,.74);
+  --font-disp:'Syne','Noto Sans SC',sans-serif;
+  --font-body:'Noto Sans SC',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --maxw:1180px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-weight:300;
+  line-height:1.7;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(920px 560px at 12% -10%,rgba(255,92,122,.2),transparent 62%),
+    radial-gradient(760px 500px at 90% 2%,rgba(232,197,107,.11),transparent 60%),
+    linear-gradient(rgba(255,222,228,.022) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,222,228,.022) 1px,transparent 1px);
+  background-size:auto,auto,56px 56px,56px 56px;
+  mask-image:linear-gradient(#000 0%,#000 52%,transparent 100%);
+  -webkit-mask-image:linear-gradient(#000 0%,#000 52%,transparent 100%);
+}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer}
+img{display:block;max-width:100%}
+:focus-visible{outline:2px solid var(--coral-hi);outline-offset:3px;border-radius:4px}
+::selection{background:var(--coral);color:#1A0810}
+.wrap{position:relative;z-index:2;max-width:var(--maxw);margin:0 auto;padding:0 28px}
+code{
+  font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.86em;
+  padding:1px 5px;border-radius:5px;background:rgba(255,222,228,.08);color:var(--coral-hi);
+}
+
+/* ============ 导航 ============ */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s,backdrop-filter .3s;border-bottom:1px solid transparent}
+.nav.scrolled{background:rgba(10,10,14,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom-color:var(--line-soft)}
+.nav-inner{max-width:var(--maxw);margin:0 auto;padding:0 28px;height:66px;display:flex;align-items:center;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-disp);font-weight:700;font-size:16px;white-space:nowrap}
+.brand img{width:31px;height:31px;border-radius:8px;box-shadow:0 4px 16px rgba(255,92,122,.32)}
+.brand small{font-family:var(--font-body);font-weight:400;font-size:10.5px;color:var(--dim);letter-spacing:.12em;margin-left:2px}
+.nav-links{display:flex;align-items:center;gap:4px;margin-left:auto}
+.nav-links a{padding:7px 12px;border-radius:8px;font-size:14px;color:var(--dim);transition:color .2s,background .2s}
+.nav-links a:hover{color:var(--ink);background:rgba(255,222,228,.06)}
+.nav-links a.nav-gh{display:inline-flex;align-items:center;gap:6px}
+.nav-links a.nav-dl{
+  margin-left:8px;padding:8px 16px;border-radius:10px;font-size:14px;font-weight:500;
+  background:linear-gradient(135deg,#FF9CAF,#FF5C7A);color:#220810;box-shadow:0 6px 22px rgba(255,92,122,.32);
+  transition:transform .2s,box-shadow .2s;
+}
+.nav-links a.nav-dl:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(255,92,122,.44);background:linear-gradient(135deg,#FF9CAF,#FF5C7A);color:#220810}
+.nav-burger{display:none;width:38px;height:38px;border-radius:9px;border:1px solid var(--line);margin-left:auto;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.nav-burger span{width:16px;height:1.5px;background:var(--ink);border-radius:2px}
+
+/* ============ 通用排版 ============ */
+.hero{padding:124px 0 20px;position:relative;z-index:2;overflow:hidden}
+.hero::before{
+  content:"";position:absolute;left:50%;top:300px;width:1020px;height:1020px;transform:translate(-50%,-12%);
+  border-radius:50%;pointer-events:none;opacity:.6;
+  background:repeating-radial-gradient(circle at 50% 50%,transparent 0 86px,rgba(255,92,122,.08) 86px 87px 0 172px),
+             conic-gradient(from 0deg,transparent 0 288deg,rgba(255,92,122,.16) 342deg,rgba(255,92,122,.03) 360deg);
+  -webkit-mask-image:radial-gradient(circle,#000 0 38%,transparent 68%);
+  mask-image:radial-gradient(circle,#000 0 38%,transparent 68%);
+  animation:radarSpin 16s linear infinite;
+}
+@keyframes radarSpin{to{transform:translate(-50%,-12%) rotate(360deg)}}
+.hero-head{position:relative;text-align:center;max-width:900px;margin:0 auto 42px}
+.kicker{
+  display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:999px;
+  border:1px solid rgba(255,159,176,.3);background:rgba(255,92,122,.12);
+  font-size:12px;letter-spacing:.16em;color:var(--coral-hi);text-transform:uppercase;font-family:var(--font-disp);font-weight:600;
+}
+.kicker i{width:6px;height:6px;border-radius:50%;background:var(--coral-hi);box-shadow:0 0 10px var(--coral-hi);animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+.hero h1{font-size:clamp(32px,5vw,62px);line-height:1.17;font-weight:900;letter-spacing:-.01em;margin:22px 0 18px}
+.hero h1 em{font-style:normal;background:linear-gradient(100deg,#FFD2DA 0%,#FF7F95 48%,#E8C56B 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-sub{font-size:clamp(15px,1.6vw,18px);color:var(--dim);max-width:780px;margin:0 auto}
+.hero-cta{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 26px;border-radius:13px;font-size:15px;font-weight:500;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s}
+.btn svg{flex:none}
+.btn-primary{background:linear-gradient(135deg,#FF9FB0,#FF5C7A);color:#220810;box-shadow:0 10px 30px rgba(255,92,122,.34)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 38px rgba(255,92,122,.46)}
+.btn-ghost{border:1px solid var(--line);background:rgba(255,222,228,.035);color:var(--ink)}
+.btn-ghost:hover{background:rgba(255,222,228,.08);border-color:rgba(255,222,228,.22)}
+.hero-meta{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:12.5px;color:var(--faint)}
+.hero-meta span{display:inline-flex;align-items:center;gap:6px}
+.hero-meta i{width:4px;height:4px;border-radius:50%;background:var(--coral)}
+
+.section{padding:84px 0;position:relative;z-index:2}
+.sec-head{max-width:760px;margin-bottom:38px}
+.sec-head.center{margin-left:auto;margin-right:auto;text-align:center}
+.sec-tag{display:inline-block;font-family:var(--font-disp);font-weight:700;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--coral-hi);margin-bottom:10px}
+.sec-head h2{font-size:clamp(25px,3.3vw,38px);line-height:1.28;font-weight:800;letter-spacing:-.01em}
+.sec-head p{color:var(--dim);font-size:15px;margin-top:12px}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+
+/* ============ 首屏界面舞台 ============ */
+.stage-shell{
+  position:relative;max-width:1100px;margin:0 auto;border-radius:20px;overflow:hidden;
+  border:1px solid rgba(255,222,228,.14);background:rgba(15,11,14,.78);
+  box-shadow:0 44px 110px -26px rgba(0,0,0,.9),0 0 100px -40px rgba(255,92,122,.38);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.stage-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line-soft);background:rgba(18,14,18,.82)}
+.stage-dots{display:flex;gap:6px;flex:none}
+.stage-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,222,228,.2)}
+.stage-title{font-family:var(--font-disp);font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-tabs{display:flex;gap:4px;margin-left:auto;padding:3px;border-radius:10px;border:1px solid var(--line-soft);background:rgba(255,222,228,.045);flex:none}
+.stage-tab{padding:5px 13px;border-radius:7px;font-size:12px;color:var(--dim);transition:color .2s,background .2s,box-shadow .2s}
+.stage-tab:hover{color:var(--ink)}
+.stage-tab.on{background:rgba(255,92,122,.24);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(255,159,176,.36)}
+.stage-pane{display:none}
+.stage-pane.on{display:block}
+.stage-pane[hidden]{display:none}
+.real-shot{position:relative;display:block;background:#08070a}
+.real-shot img{width:100%;height:auto;aspect-ratio:1380/880;object-fit:cover;display:block}
+.real-cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:11px 16px;border-top:1px solid var(--line-soft);background:rgba(14,11,14,.55);font-size:12px;color:var(--faint)}
+.real-cap b{color:var(--dim);font-weight:500}
+
+/* ============ 数据条 ============ */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding-top:26px}
+.stat{padding:22px 22px 20px;border-radius:16px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(12px)}
+.stat b{display:block;font-family:var(--font-disp);font-size:34px;font-weight:800;line-height:1.1;color:var(--coral-hi);letter-spacing:-.01em}
+.stat b span{font-family:var(--font-body);font-size:13px;font-weight:400;color:var(--dim);margin-left:3px}
+.stat p{font-size:12.5px;color:var(--dim);margin-top:8px;line-height:1.6}
+
+/* ============ 功能卡片 / 流程 ============ */
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.feat{
+  padding:24px 22px 22px;border-radius:17px;border:1px solid var(--line);background:var(--card);
+  backdrop-filter:blur(12px);transition:transform .25s,border-color .25s,background .25s;
+}
+.feat:hover{transform:translateY(-3px);border-color:rgba(255,159,176,.28);background:rgba(33,22,27,.82)}
+.f-ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;margin-bottom:14px;background:linear-gradient(145deg,rgba(255,92,122,.22),rgba(232,197,107,.12));border:1px solid rgba(255,159,176,.22);color:var(--coral-hi)}
+.f-ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.feat h3{font-size:16.5px;font-weight:700;margin-bottom:7px;color:var(--ink)}
+.feat p{font-size:13.5px;color:var(--dim);line-height:1.72}
+.feat p b{color:var(--coral-hi);font-weight:500}
+.feat .f-step{font-family:var(--font-disp);font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--gold);margin-bottom:10px;display:block}
+
+/* ============ 界面截图 ============ */
+.screens-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.shot-card{border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(12px);transition:transform .25s,border-color .25s}
+.shot-card:hover{transform:translateY(-3px);border-color:rgba(255,159,176,.26)}
+.shot-card figure{margin:0}
+.shot-card img{width:100%;height:auto;aspect-ratio:1380/880;object-fit:cover;background:#08070a}
+.shot-card figcaption{padding:16px 18px 17px;border-top:1px solid var(--line-soft)}
+.shot-card figcaption b{display:block;font-size:15px;font-weight:600;margin-bottom:5px}
+.shot-card figcaption span{font-size:13px;color:var(--dim);line-height:1.7}
+.screen-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.screen-tags span{font-size:12.5px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,222,228,.03);color:var(--dim)}
+.screen-tags span b{color:var(--coral-hi);font-weight:500}
+
+/* ============ 平台搜索 ============ */
+.webscan-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:28px;align-items:center}
+.webscan-shot{border-radius:18px;overflow:hidden;border:1px solid var(--line);background:rgba(15,11,14,.8);box-shadow:0 30px 80px -34px rgba(0,0,0,.85)}
+.webscan-shot img{width:100%;height:auto;display:block}
+.webscan-copy h2{font-size:clamp(24px,3vw,34px);line-height:1.3;font-weight:800;letter-spacing:-.01em;margin-bottom:14px}
+.webscan-copy p{font-size:14.5px;color:var(--dim);line-height:1.8}
+.ws-list{list-style:none;display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.ws-list li{display:flex;gap:10px;font-size:13.5px;color:var(--dim);line-height:1.7}
+.ws-list li i{width:5px;height:5px;border-radius:50%;background:var(--coral);margin-top:10px;flex:none}
+.ws-list li b{color:var(--ink);font-weight:500}
+
+/* ============ 隐私边界 ============ */
+.safe-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.safe-card{padding:26px;border-radius:18px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(12px)}
+.safe-card.no{border-color:rgba(232,197,107,.16);background:linear-gradient(160deg,rgba(26,21,13,.78),rgba(24,17,21,.72))}
+.safe-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.safe-head span{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(255,92,122,.16);color:var(--coral-hi);border:1px solid rgba(255,159,176,.22)}
+.safe-card.no .safe-head span{background:rgba(232,197,107,.12);color:var(--gold);border-color:rgba(232,197,107,.24)}
+.safe-head svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.safe-head h3{font-size:17px;font-weight:700}
+.safe-list{list-style:none;display:flex;flex-direction:column;gap:11px}
+.safe-list li{display:flex;gap:10px;font-size:13.5px;color:var(--dim);line-height:1.7}
+.safe-list li i{width:5px;height:5px;border-radius:50%;background:var(--coral);margin-top:10px;flex:none}
+.safe-card.no .safe-list li i{background:var(--gold)}
+.safe-list li b{color:var(--ink);font-weight:500}
+.safe-note{margin-top:16px;font-size:12px;color:var(--faint);line-height:1.7}
+
+/* ============ 结尾 CTA ============ */
+.end-cta{position:relative;z-index:2;padding:16px 0 12px}
+.end-box{position:relative;overflow:hidden;text-align:center;padding:38px 28px 34px;border-radius:22px;border:1px solid rgba(255,159,176,.22);background:linear-gradient(145deg,rgba(41,22,30,.9),rgba(15,11,16,.88));box-shadow:0 30px 80px -36px rgba(0,0,0,.85);backdrop-filter:blur(14px)}
+.end-box::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(520px 260px at 50% 0%,rgba(255,92,122,.22),transparent 68%)}
+.end-box>*{position:relative}
+.end-box h2{font-size:clamp(22px,3vw,32px);font-weight:800;letter-spacing:-.01em;line-height:1.3}
+.end-box p{font-size:13.5px;color:var(--dim);max-width:640px;margin:10px auto 0}
+.end-cta-row{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:20px}
+.end-links{margin-top:14px;font-size:12px;color:var(--faint)}
+.end-links a{color:var(--dim);margin:0 8px;border-bottom:1px dashed rgba(255,159,176,.34)}
+.end-links a:hover{color:var(--ink)}
+
+/* ============ 下载 ============ */
+.download{
+  display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:34px;border-radius:22px;
+  border:1px solid rgba(255,159,176,.2);background:linear-gradient(155deg,rgba(33,22,29,.88),rgba(16,12,16,.82));
+  box-shadow:0 30px 80px -32px rgba(0,0,0,.8);backdrop-filter:blur(14px);
+}
+.dl-left{display:flex;gap:18px;align-items:flex-start}
+.dl-icon{width:64px;height:64px;border-radius:16px;box-shadow:0 12px 28px -10px rgba(255,92,122,.5);flex:none}
+.dl-left h2{font-size:25px;font-weight:800;line-height:1.3;margin-bottom:8px}
+.dl-left p{font-size:13.5px;color:var(--dim)}
+.dl-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.chip{font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim);background:rgba(255,222,228,.035)}
+.chip.tone{color:var(--coral-hi);border-color:rgba(255,159,176,.32);background:rgba(255,92,122,.14)}
+.dl-right{display:flex;flex-direction:column;gap:10px}
+.dl-btn{display:flex;align-items:center;gap:13px;padding:13px 16px;border-radius:13px;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s;border:1px solid transparent}
+.dl-btn svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dl-btn span{display:flex;flex-direction:column;line-height:1.45}
+.dl-btn b{font-size:14px;font-weight:600}
+.dl-btn small{font-size:11.5px;opacity:.72}
+.dl-btn.primary{background:linear-gradient(135deg,#FF9FB0,#FF5C7A);color:#220810;box-shadow:0 12px 30px -10px rgba(255,92,122,.52)}
+.dl-btn.primary:hover{transform:translateY(-2px);box-shadow:0 18px 38px -12px rgba(255,92,122,.62)}
+.dl-btn.secondary{border-color:var(--line);background:rgba(255,222,228,.04);color:var(--ink)}
+.dl-btn.secondary:hover{background:rgba(255,222,228,.08);border-color:rgba(255,222,228,.22)}
+.dl-note{font-size:12px;color:var(--faint);line-height:1.65}
+.dl-note a{color:var(--coral-hi);border-bottom:1px dashed rgba(255,159,176,.4)}
+
+/* ============ FAQ ============ */
+.faq{max-width:880px;margin:0 auto}
+.faq details{border:1px solid var(--line);background:var(--card);border-radius:14px;margin-bottom:10px;overflow:hidden;transition:border-color .2s,background .2s}
+.faq details[open]{border-color:rgba(255,159,176,.26);background:rgba(31,21,26,.82)}
+.faq summary{list-style:none;cursor:pointer;padding:18px 22px;font-size:15px;font-weight:500;color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:14px;user-select:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary .plus{width:18px;height:18px;position:relative;flex:none}
+.faq summary .plus::before,.faq summary .plus::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:1.6px;background:var(--coral-hi);border-radius:2px;transform:translate(-50%,-50%);transition:transform .2s}
+.faq summary .plus::after{transform:translate(-50%,-50%) rotate(90deg)}
+.faq details[open] .plus::after{transform:translate(-50%,-50%) rotate(0)}
+.faq .ans{padding:0 22px 19px;font-size:13.5px;color:var(--dim);line-height:1.78}
+.faq .ans a{color:var(--coral-hi);border-bottom:1px dashed rgba(255,159,176,.4)}
+.faq .ans code{word-break:break-all}
+
+/* ============ 页脚 ============ */
+footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding:42px 0 34px;margin-top:20px}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px}
+.foot-brand{display:flex;align-items:center;gap:12px}
+.foot-brand img{width:38px;height:38px;border-radius:10px}
+.foot-brand b{display:block;font-size:14.5px;font-weight:600}
+.foot-brand small{display:block;font-size:11.5px;color:var(--faint);margin-top:2px}
+.foot-links{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;max-width:580px;justify-content:flex-end}
+.foot-links a{font-size:12.5px;color:var(--dim);transition:color .2s}
+.foot-links a:hover{color:var(--ink)}
+.foot-series{margin-top:26px;padding-top:22px;border-top:1px solid var(--line-soft)}
+.series-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.series-head>span{font-family:var(--font-disp);font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--faint)}
+.series-head a{font-size:12px;color:var(--dim);transition:color .2s}
+.series-head a:hover{color:var(--coral-hi)}
+.series-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}
+.series-card{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 13px;border-radius:13px;border:1px solid var(--line);background:rgba(255,222,228,.028);transition:border-color .2s,background .2s,transform .2s}
+.series-card:hover{border-color:rgba(255,159,176,.3);background:rgba(255,92,122,.09);transform:translateY(-1px)}
+.series-card img{width:32px;height:32px;border-radius:9px;flex:none;object-fit:cover}
+.series-card .series-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+.series-card b{font-size:12.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.series-card small{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.series-card.current{border-color:rgba(255,159,176,.36);background:rgba(255,92,122,.11)}
+.series-card em{font-style:normal;font-family:var(--font-body);font-size:9.5px;font-weight:500;color:var(--coral-hi);border:1px solid rgba(255,159,176,.3);border-radius:999px;padding:0 5px;line-height:1.5;flex:none}
+.series-card.more{border-style:dashed;color:var(--dim)}
+.series-card.more:hover{border-color:rgba(255,159,176,.3)}
+.series-more-ico{width:32px;height:32px;border-radius:9px;border:1px dashed var(--line);display:grid;place-items:center;font-family:var(--font-disp);font-size:16px;color:var(--dim);flex:none}
+.series-card.more b{color:var(--dim);font-weight:500}
+.foot-bottom{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-top:1px solid var(--line-soft);padding-top:18px;margin-top:22px;font-size:11.5px;color:var(--faint)}
+
+/* ============ 响应式 ============ */
+@media(max-width:960px){
+  .nav-links{
+    position:fixed;top:66px;left:14px;right:14px;margin-left:0;flex-direction:column;align-items:stretch;gap:4px;
+    padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(14,11,15,.96);backdrop-filter:blur(18px);
+    display:none;
+  }
+  .nav-links.open{display:flex}
+  .nav-links a{padding:9px 12px}
+  .nav-links a.nav-dl{margin-left:0;text-align:center;margin-top:4px}
+  .nav-burger{display:flex}
+  .feat-grid{grid-template-columns:repeat(2,1fr)}
+  .webscan-grid{grid-template-columns:1fr;gap:22px}
+  .download{grid-template-columns:1fr;padding:26px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .foot-links{justify-content:flex-start;max-width:none}
+}
+@media(max-width:640px){
+  .wrap{padding:0 18px}
+  .nav-inner{padding:0 18px}
+  .hero{padding-top:104px}
+  .hero::before{width:720px;height:720px}
+  .section{padding:64px 0}
+  .feat-grid{grid-template-columns:1fr}
+  .screens-grid{grid-template-columns:1fr}
+  .safe-grid{grid-template-columns:1fr}
+  .dl-left{flex-direction:column}
+  .faq summary{padding:15px 16px;font-size:14px}
+  .faq .ans{padding:0 16px 16px}
+  .stage-bar{padding:9px 10px;gap:8px}
+  .stage-title{display:none}
+  .stage-tab{padding:5px 11px}
+  .real-cap{padding:10px 12px;font-size:11.5px}
+  .series-head{flex-wrap:wrap;gap:6px 12px}
+  .kicker .k-desk{display:none}
+}
+@media(max-width:520px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat{padding:18px 16px}
+  .stat b{font-size:28px}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 导航 ===== -->
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/icon-leadradar.png?v=1" alt="WildCode 获客雷达图标">
+      WildCode <small>LEAD RADAR</small>
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="#flow">获客流程</a>
+      <a href="#screens">工作台界面</a>
+      <a href="#webscan">平台搜索</a>
+      <a href="#privacy">隐私边界</a>
+      <a href="#download">下载</a>
+      <a href="#faq">常见问题</a>
+      <a class="nav-gh" href="https://github.com/KBrown102/wildcode-leadradar" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.53-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.05 11.05 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.77 1.05.77 2.12 0 1.53-.01 2.76-.01 3.14 0 .3.2.66.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+      <a class="nav-dl" href="#download">立即下载</a>
+    </div>
+    <button class="nav-burger" id="navBurger" aria-label="打开菜单"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- ===== 首屏 ===== -->
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-head">
+      <span class="kicker"><i></i>WildCode 获客雷达 · <span class="k-desk">Windows 桌面工作台 </span>v3.0.0</span>
+      <h1>群聊和平台里的需求，<br><em>扫成能跟进的线索</em></h1>
+      <p class="hero-sub">把多源接入、规则粗筛、AI 需求识别、线索收件箱、人工触达和每日简报放进一个桌面工作台；另带平台公开搜索扫描，输入一句话自动扩词、打分、配开场白。数据全部存在本机，不上传，不主动私信。</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="https://github.com/KBrown102/wildcode-leadradar/releases/download/v3.0.0/WildCode-LeadRadar-Setup-3.0.0.exe">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+          下载安装包（约 244 MB）
+        </a>
+        <a class="btn btn-ghost" href="#screens">先看真实界面</a>
+      </div>
+      <div class="hero-meta">
+        <span><i></i>v3.0.0</span>
+        <span><i></i>Windows 10 / 11 x64</span>
+        <span><i></i>安装版 / 便携版</span>
+        <span><i></i>内置抖音群采集器</span>
+        <span><i></i>数据只存本机</span>
+      </div>
+    </div>
+
+    <!-- 首屏：三张真实界面切换 -->
+    <div class="stage-shell reveal" id="stage">
+      <div class="stage-bar">
+        <span class="stage-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="stage-title">WildCode 获客雷达 · 真实工作台</span>
+        <div class="stage-tabs" role="tablist" aria-label="界面预览">
+          <button class="stage-tab on" id="tabOverview" type="button" role="tab" aria-selected="true" aria-controls="paneOverview" data-stage="overview">总览</button>
+          <button class="stage-tab" id="tabWebscan" type="button" role="tab" aria-selected="false" aria-controls="paneWebscan" data-stage="webscan">平台搜索</button>
+          <button class="stage-tab" id="tabSettings" type="button" role="tab" aria-selected="false" aria-controls="paneSettings" data-stage="settings">设置</button>
+        </div>
+      </div>
+      <div class="stage-pane on" id="paneOverview" role="tabpanel" aria-labelledby="tabOverview">
+        <figure class="real-shot">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/app-overview.png" width="1380" height="880" fetchpriority="high" decoding="async" alt="WildCode 获客雷达总览界面：左侧全域雷达扫描，右侧消息趋势、得分分布、跟进构成和平台搜索线索图表，下方是六环节流程条和来源状态">
+          <figcaption class="real-cap"><span><b>总览</b> · Canvas 2D 全域雷达与四张统计图</span><span>真实运行界面 · 1380 × 880</span></figcaption>
+        </figure>
+      </div>
+      <div class="stage-pane" id="paneWebscan" role="tabpanel" aria-labelledby="tabWebscan" hidden>
+        <figure class="real-shot">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/app-webscan.png" width="1380" height="880" loading="lazy" decoding="async" alt="WildCode 获客雷达平台搜索界面：左侧扫描态势雷达，右侧是搜索词、平台选择、扫描控制，下方是平台线索列表">
+          <figcaption class="real-cap"><span><b>平台搜索</b> · 扫描态势雷达与实时平台产出</span><span>真实运行界面 · 演示数据</span></figcaption>
+        </figure>
+      </div>
+      <div class="stage-pane" id="paneSettings" role="tabpanel" aria-labelledby="tabSettings" hidden>
+        <figure class="real-shot">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/app-settings.png" width="1380" height="880" loading="lazy" decoding="async" alt="WildCode 获客雷达设置界面：五套主题皮肤与强调色、OpenAI 兼容模型配置、通用阈值与同步设置">
+          <figcaption class="real-cap"><span><b>设置</b> · 五套主题、模型接口与阈值</span><span>真实运行界面 · 已隐藏 API Key</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ===== 数据条 ===== -->
+<section class="wrap" style="padding-top:26px">
+  <div class="stats reveal">
+    <div class="stat"><b>10<span>屏</span></b><p>获客流程 8 屏 + 环境与工具、设置，一个桌面窗口全装下</p></div>
+    <div class="stat"><b>4<span>类</span></b><p>抖音群、微信群、QQ 群导出导入、平台公开搜索数据源</p></div>
+    <div class="stat"><b>8<span>组</span></b><p>平台搜索输入一句话，自动扩出最多 8 组搜索词</p></div>
+    <div class="stat"><b>本地<span></span></b><p>消息、线索、设置与模型 Key 全部存在本机，不上传服务器</p></div>
+  </div>
+</section>
+
+<!-- ===== 获客流程 ===== -->
+<section class="section" id="flow">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="sec-tag">PIPELINE</span>
+      <h2>从一条群消息，到一条有人跟的线索</h2>
+      <p>每一步都能单独打开看：消息为什么被丢、候选怎么打分、线索跟进到哪、今天该先找谁。不是黑盒，也不是自动群发器。</p>
+    </div>
+    <div class="feat-grid reveal">
+      <article class="feat">
+        <span class="f-step">STEP 01</span>
+        <h3>多源接入</h3>
+        <p>抖音群走<b>内置 DouyinDataReview</b>；微信群接 WeFlow 本地服务；QQ 群导出 txt 导入；平台公开搜索单独一屏。可逐群暂停 / 恢复监听，也能增删平台搜索数据源。</p>
+      </article>
+      <article class="feat">
+        <span class="f-step">STEP 02</span>
+        <h3>规则粗筛</h3>
+        <p>公告、系统提示、纯链接、揽客话术、纯水群先丢掉；命中需求词，或<b>问句 + 技术词</b>，才进候选。漏斗每一档占多少、每条为什么被丢，都看得到。</p>
+      </article>
+      <article class="feat">
+        <span class="f-step">STEP 03</span>
+        <h3>AI 需求识别</h3>
+        <p>支持 OpenAI 兼容接口，快捷填 DeepSeek、通义、火山方舟或本地 Ollama；未配置时用<b>启发式规则兜底</b>。输出分数、类型、概括、预算 / 时间 / 联系方式与建议开场白。</p>
+      </article>
+      <article class="feat">
+        <span class="f-step">STEP 04</span>
+        <h3>线索收件箱</h3>
+        <p>硬需求和软信号进同一张表，按状态、类型、关键词过滤；右侧直接看群里<b>前后 10 分钟上下文</b>、抽取字段和可编辑开场白，快捷改状态。</p>
+      </article>
+      <article class="feat">
+        <span class="f-step">STEP 05</span>
+        <h3>人工触达</h3>
+        <p>待私聊 / 跟进中 / 已结束三栏；复制昵称、群名、需求原话和三套话术模板，记一笔跟进，<b>超 48 小时没回标红</b>。工作台不主动私信任何人。</p>
+      </article>
+      <article class="feat">
+        <span class="f-step">STEP 06</span>
+        <h3>每日简报</h3>
+        <p>按当天数据生成，只把<b>前 3 条高意向</b>放最上面；可复制文本发微信 / 飞书，可重新生成、翻历史日期。先看最值得跟的，再决定今天聊谁。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 工作台界面 ===== -->
+<section class="section" id="screens">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="sec-tag">SCREENS</span>
+      <h2>每个屏只干一件事</h2>
+      <p>界面沿用 WildCode 桌面家族的五套主题，数据和工具都摆在手边；右侧窗口按钮可收起，关闭默认进右下角托盘，同步与消息泵继续后台跑。</p>
+    </div>
+    <div class="screens-grid reveal">
+      <article class="shot-card">
+        <figure>
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/app-webscan.png" width="1380" height="880" loading="lazy" decoding="async" alt="平台搜索界面：扫描态势雷达、搜索词与平台选择、平台线索列表">
+          <figcaption>
+            <b>平台搜索 · 扫描态势</b>
+            <span>输入一句话扩词，勾选贴吧 / B站 / 知乎 / 小红书 / 抖音 / X 等平台开扫；右边实时长出各平台产出和得分分布，下方线索可筛、可导出 CSV。</span>
+          </figcaption>
+        </figure>
+      </article>
+      <article class="shot-card">
+        <figure>
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/app-settings.png" width="1380" height="880" loading="lazy" decoding="async" alt="设置界面：岩灰、暮海、松风、砂野、墨笺五套主题，模型配置与通用设置">
+          <figcaption>
+            <b>设置 · 主题与模型</b>
+            <span>五套主题即时预览，任意强调色；模型 baseUrl / 模型名 / API Key / 超时集中配置，支持测试连接；阈值改完立即重算分档。</span>
+          </figcaption>
+        </figure>
+      </article>
+    </div>
+    <div class="screen-tags reveal" aria-label="其余界面">
+      <span><b>多源接入</b> · 群清单与平台数据源管理</span>
+      <span><b>消息泵</b> · 粗筛漏斗与实时消息流</span>
+      <span><b>AI 需求识别</b> · 候选与判定详情</span>
+      <span><b>线索收件箱</b> · 上下文与状态流转</span>
+      <span><b>人工触达</b> · 三栏看板与话术复制</span>
+      <span><b>每日简报</b> · 高意向优先与历史日期</span>
+      <span><b>环境与工具</b> · 采集器、微信读取、抓取库检测与一键安装</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 平台搜索 ===== -->
+<section class="section" id="webscan">
+  <div class="wrap">
+    <div class="webscan-grid">
+      <div class="webscan-shot reveal">
+        <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/app-webscan.png" width="1380" height="880" loading="lazy" decoding="async" alt="WildCode 获客雷达平台搜索扫描态势界面">
+      </div>
+      <div class="webscan-copy reveal">
+        <span class="sec-tag">PLATFORM SCAN</span>
+        <h2>不用混群，也能扫公开帖子里的需求</h2>
+        <p>沿用获客雷达 1.0 的平台扫描器：用本机 Chrome / Edge 的专用 profile 打开各平台公开搜索页，只读标题、链接、作者、时间——不发消息、不碰私信。</p>
+        <ul class="ws-list">
+          <li><i></i><span><b>内置贴吧 / B站 / 知乎 / 小红书 / 抖音 / X</b>，还能从 BOSS直聘、猎聘、智联招聘、豆瓣、微博模板添加，或填 <code>{kw}</code> 搜索地址自定义。</span></li>
+          <li><i></i><span><b>一句话扩出最多 8 组搜索词</b>，按 1.0 的规则打 28–97 分，附三套开场白、状态流转、备注和 CSV 导出。</span></li>
+          <li><i></i><span><b>专属浏览器配置</b> <code>%LOCALAPPDATA%\LeadRadar\profile</code>，不碰日常浏览器登录态；要复用本机 Chrome 登录态，需在界面里手动点导入。</span></li>
+          <li><i></i><span><b>扫描态势雷达</b>实时打出平台光点、进度和得分直方图；扫描节奏可调，支持中途停止。</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 隐私边界 ===== -->
+<section class="section" id="privacy">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="sec-tag">PRIVACY &amp; BOUNDARY</span>
+      <h2>数据留在本机，动作停在“辅助你”</h2>
+      <p>获客雷达会读到你真实的群聊，所以边界要写清楚：哪些存在哪里、哪些发出去、哪些它根本不做。</p>
+    </div>
+    <div class="safe-grid reveal">
+      <div class="safe-card">
+        <div class="safe-head">
+          <span><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+          <h3>只存在本机</h3>
+        </div>
+        <ul class="safe-list">
+          <li><i></i><span>安装版 / 便携版数据在 <code>%APPDATA%\WildCode 获客雷达\data</code>，卸载不删除；备份或迁移拷走 <code>data/</code> 即可。</span></li>
+          <li><i></i><span>模型 API Key 只写在本机 <code>settings.json</code>；除你自己配置的模型接口外，不向任何服务器上传消息和线索。</span></li>
+          <li><i></i><span>抖音登录态和群消息库由采集器自己管理在 <code>%APPDATA%\内容数据工作台</code>，同步时先复制快照再读，不跟正在写的应用抢锁。</span></li>
+          <li><i></i><span>源码仓库与安装包里不含任何抓取到的数据、API Key、访问令牌或 Cookie。</span></li>
+        </ul>
+      </div>
+      <div class="safe-card no">
+        <div class="safe-head">
+          <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></span>
+          <h3>它不做什么</h3>
+        </div>
+        <ul class="safe-list">
+          <li><i></i><span><b>不主动私信、不发帖、不评论</b>：人工触达页只负责整理话术和记录跟进，发不发由你自己决定。</span></li>
+          <li><i></i><span><b>不绕过平台登录</b>：平台扫描用独立浏览器 profile，只有你手动登录过的平台才会用到登录态。</span></li>
+          <li><i></i><span><b>不读取加密的 QQ NT 数据库</b>：不 hook 登录进程，QQ 群走导出 txt 导入，范围取决于本机保留的记录。</span></li>
+          <li><i></i><span><b>不随包分发 WeFlow-Lite</b>：它的协议不允许随产品分发，产品里只提供一键下载安装入口与连接指引。</span></li>
+        </ul>
+        <p class="safe-note">提醒：抖音群采集走只读私信接口，不发消息，但仍有账号风控可能；平台扫描请保持正常频率，小批量使用。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 下载 ===== -->
+<section class="section" id="download">
+  <div class="wrap">
+    <div class="download reveal">
+      <div class="dl-left">
+        <img class="dl-icon" src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/icon-leadradar.png?v=1" alt="WildCode 获客雷达">
+        <div>
+          <h2>下载 WildCode 获客雷达</h2>
+          <p>当前版本 v3.0.0 · Windows 10 / 11 x64。安装版会生成桌面和开始菜单快捷方式；关闭窗口默认收进右下角托盘，从托盘菜单退出。</p>
+          <div class="dl-meta">
+            <span class="chip tone">v3.0.0</span>
+            <span class="chip">x64</span>
+            <span class="chip">内置抖音群采集器</span>
+            <span class="chip">数据存本机</span>
+          </div>
+        </div>
+      </div>
+      <div class="dl-right">
+        <a class="dl-btn primary" href="https://github.com/KBrown102/wildcode-leadradar/releases/download/v3.0.0/WildCode-LeadRadar-Setup-3.0.0.exe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+          <span><b>安装版（推荐）</b><small>WildCode-LeadRadar-Setup-3.0.0.exe · 约 244 MB</small></span>
+        </a>
+        <a class="dl-btn secondary" href="https://github.com/KBrown102/wildcode-leadradar/releases/download/v3.0.0/WildCode-LeadRadar-3.0.0-portable.exe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 20h16"/></svg>
+          <span><b>便携版</b><small>WildCode-LeadRadar-3.0.0-portable.exe · 约 244 MB · 免安装</small></span>
+        </a>
+        <p class="dl-note">安装包内置 DouyinDataReview 抖音群采集器，所以体积在数百 MB 量级。当前未配置代码签名，Windows SmartScreen 首次运行提示“未知发布者”时选“仍要运行”即可。也可以到 <a href="https://github.com/KBrown102/wildcode-leadradar/releases" target="_blank" rel="noopener">GitHub Releases</a> 查看全部版本。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FAQ ===== -->
+<section class="section" id="faq">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <span class="sec-tag">FAQ</span>
+      <h2>用之前可能会问的几件事</h2>
+    </div>
+    <div class="faq reveal">
+      <details open>
+        <summary>必须配置大模型才能用吗？<span class="plus" aria-hidden="true"></span></summary>
+        <div class="ans">不必须。没配置模型时，规则粗筛和启发式打分照常工作，能抽预算、时间、联系方式并生成概括与开场白，只是不理解更绕的语境。配置 OpenAI 兼容接口后，可以自动判新候选，也可以手动一键用模型判定；支持快捷填 DeepSeek、通义、火山方舟和本地 Ollama。</div>
+      </details>
+      <details>
+        <summary>我的群消息和线索会上传到哪？<span class="plus" aria-hidden="true"></span></summary>
+        <div class="ans">都只存在本机：安装版 / 便携版在 <code>%APPDATA%\WildCode 获客雷达\data</code>，卸载不删除。除了你自己配置的模型接口，以及下载外部工具时的 GitHub / 镜像请求，获客雷达不向任何服务器上传消息、线索或设置。模型 Key 明文存在本机 <code>settings.json</code>，不要把这个文件发给别人。</div>
+      </details>
+      <details>
+        <summary>它会帮我自动私信、发帖或评论吗？<span class="plus" aria-hidden="true"></span></summary>
+        <div class="ans">不会。工作台不主动私信任何人，平台搜索也只读公开搜索页的标题、链接、作者、时间；人工触达页只提供复制昵称、群名、需求原话和三套话术模板，以及记录跟进状态。评论区、搜索引擎、飞书推送目前仍是占位，没有假装能用。</div>
+      </details>
+      <details>
+        <summary>为什么安装包有 244 MB？<span class="plus" aria-hidden="true"></span></summary>
+        <div class="ans">安装包内直接带了 DouyinDataReview 抖音群采集器（约 466 MB，压缩后就是这个量级），装上就能用，不用再单独找采集器。微信群读取用的 WeFlow-Lite 因为协议不允许随产品分发，没有打进包；可以在「环境与工具」页一键下载安装，再把本地服务地址和访问令牌填进去。</div>
+      </details>
+      <details>
+        <summary>平台搜索和抖音群采集有账号风险吗？<span class="plus" aria-hidden="true"></span></summary>
+        <div class="ans">平台搜索用本机 Chrome / Edge 的专用 profile，只有你手动登录过的平台才会用到登录态；扫描本身是打开公开搜索页低频读取，节奏可调，但不承诺零风险，建议小批量、正常频率使用，别拿刚注册的小号猛扫。抖音群采集走只读私信接口，只读不发，但仍有账号风控可能，请自己权衡是否使用、用哪个账号。</div>
+      </details>
+      <details>
+        <summary>支持哪些系统？怎么更新和卸载？<span class="plus" aria-hidden="true"></span></summary>
+        <div class="ans">目前打包只提供 Windows 10 / 11 x64 的安装版和便携版。更新时下载新版本安装覆盖即可，数据目录不会被动；卸载安装版同样保留数据，重新装回还能接着用。便携版首次启动会自解压，比安装版慢一点，同样支持托盘与开机自启动开关。</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 结尾 CTA ===== -->
+<section class="end-cta">
+  <div class="wrap">
+    <div class="end-box reveal">
+      <h2>先让雷达转起来，再决定今天找谁聊</h2>
+      <p>下载安装包，接入你已经在看的群和平台；先从总览和平台搜索试一轮，看看扫出来的线索值不值得跟。</p>
+      <div class="end-cta-row">
+        <a class="btn btn-primary" href="https://github.com/KBrown102/wildcode-leadradar/releases/download/v3.0.0/WildCode-LeadRadar-Setup-3.0.0.exe">下载安装版（约 244 MB）</a>
+        <a class="btn btn-ghost" href="https://github.com/KBrown102/wildcode-leadradar" target="_blank" rel="noopener">去看源码仓库</a>
+      </div>
+      <div class="end-links">
+        <a href="#download">下载与版本</a>
+        <a href="https://github.com/KBrown102/wildcode-leadradar/releases" target="_blank" rel="noopener">GitHub Releases</a>
+        <a href="https://github.com/KBrown102/wildcode-leadradar/issues" target="_blank" rel="noopener">问题反馈</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 页脚 ===== -->
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="foot-brand">
+        <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/icon-leadradar.png?v=1" alt="WildCode 获客雷达">
+        <div><b>WildCode 获客雷达</b><small>WildCode 野码 · 把群聊和平台里的需求扫成线索</small></div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/KBrown102/wildcode-leadradar" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/KBrown102/wildcode-leadradar/releases" target="_blank" rel="noopener">更新日志</a>
+        <a href="https://github.com/KBrown102/wildcode-leadradar/issues" target="_blank" rel="noopener">问题反馈</a>
+        <a href="https://wildcode.cn" target="_blank" rel="noopener">wildcode.cn</a>
+      </div>
+    </div>
+
+    <div class="foot-series">
+      <div class="series-head">
+        <span>WILDCODE 同系列</span>
+        <a href="https://wildcode.cn" target="_blank" rel="noopener">全部作品与更新 →</a>
+      </div>
+      <div class="series-grid">
+        <a class="series-card" href="https://wallpaper.wildcode.cn" target="_blank" rel="noopener">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/wallpaper/icon-wallpaper.png?v=2" alt="">
+          <span class="series-text"><b>WildCode Wallpaper</b><small>桌面壁纸与主题工具</small></span>
+        </a>
+        <a class="series-card" href="https://toolbox.wildcode.cn" target="_blank" rel="noopener">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/toolbox/icon-toolbox.png?v=2" alt="">
+          <span class="series-text"><b>WildCode 工具箱</b><small>桌面小工具集合</small></span>
+        </a>
+        <a class="series-card" href="https://organizer.wildcode.cn" target="_blank" rel="noopener">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/organizer/icon-organizer.png?v=2" alt="">
+          <span class="series-text"><b>WildCode 桌面整理</b><small>把桌面图标收进半透明分区</small></span>
+        </a>
+        <a class="series-card current" href="https://leadradar.wildcode.cn" aria-current="page">
+          <img src="https://wildcode-img.oss-cn-chengdu.aliyuncs.com/leadradar/icon-leadradar.png?v=1" alt="">
+          <span class="series-text"><b>WildCode 获客雷达 <em>当前页</em></b><small>群聊与平台搜索获客工作台</small></span>
+        </a>
+        <a class="series-card more" href="https://wildcode.cn" target="_blank" rel="noopener">
+          <span class="series-more-ico" aria-hidden="true">+</span>
+          <span class="series-text"><b>更多 WildCode 作品</b><small>都收在 wildcode.cn</small></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="foot-bottom">
+      <span>© 2026 WildCode 野码 · WildCode 获客雷达 v3.0.0</span>
+      <span>本页为产品介绍，界面截图来自实际运行</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(s, el){ return (el || document).querySelector(s); };
+  var $$ = function(s, el){ return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+
+  /* ---------- 导航 / 滚动 ---------- */
+  var nav = $('#nav');
+  var onScroll = function(){ nav.classList.toggle('scrolled', window.scrollY > 24); };
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+  var burger = $('#navBurger'), links = $('#navLinks');
+  if (burger && links) {
+    burger.addEventListener('click', function(){
+      var open = links.classList.toggle('open');
+      burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    $$('a', links).forEach(function(a){
+      a.addEventListener('click', function(){ links.classList.remove('open'); burger.setAttribute('aria-expanded','false'); });
+    });
+  }
+
+  /* ---------- 滚动显现 ---------- */
+  var revealEls = $$('.reveal');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, {threshold:0.12, rootMargin:'0px 0px -40px 0px'});
+    revealEls.forEach(function(el){ io.observe(el); });
+  } else {
+    revealEls.forEach(function(el){ el.classList.add('in'); });
+  }
+
+  /* ---------- 首屏界面切换 ---------- */
+  var tabs = $$('.stage-tab');
+  var panes = {
+    overview: $('#paneOverview'),
+    webscan: $('#paneWebscan'),
+    settings: $('#paneSettings')
+  };
+  function showStage(name){
+    tabs.forEach(function(t){
+      var on = t.dataset.stage === name;
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    Object.keys(panes).forEach(function(k){
+      var p = panes[k];
+      if (!p) return;
+      var on = k === name;
+      p.classList.toggle('on', on);
+      if (on) p.removeAttribute('hidden'); else p.setAttribute('hidden','');
+    });
+  }
+  tabs.forEach(function(t){
+    t.addEventListener('click', function(){ showStage(t.dataset.stage); });
+    t.addEventListener('keydown', function(e){
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      var i = tabs.indexOf(t);
+      var next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus(); showStage(next.dataset.stage);
+    });
+  });
+
+  /* ---------- FAQ：一次只展开一个 ---------- */
+  var faqs = $$('.faq details');
+  faqs.forEach(function(d){
+    d.addEventListener('toggle', function(){
+      if (d.open) faqs.forEach(function(o){ if (o !== d) o.open = false; });
+    });
+  });
+})();
+</script>
+</body>
+</html>
