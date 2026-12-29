@@ -149,6 +149,67 @@ body{
 .feat p b{color:var(--coral-hi);font-weight:500}
 .feat .f-step{font-family:var(--font-disp);font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--gold);margin-bottom:10px;display:block}
 
+/* ============ 消息泵交互演示 ============ */
+.pump-demo{margin-top:26px;border-radius:20px;overflow:hidden;border:1px solid rgba(255,225,160,.18);background:linear-gradient(155deg,rgba(17,26,44,.88),rgba(10,15,26,.84));box-shadow:0 30px 80px -36px rgba(0,0,0,.85);backdrop-filter:blur(14px)}
+.pump-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 24px;border-bottom:1px solid var(--line-soft);background:linear-gradient(120deg,rgba(232,197,107,.08),transparent 55%)}
+.pump-tag{display:inline-block;font-family:var(--font-disp);font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--coral-hi);margin-bottom:6px}
+.pump-head h3{font-size:19px;font-weight:800;line-height:1.35;letter-spacing:-.005em}
+.pump-head p{font-size:12.5px;color:var(--dim);line-height:1.7;margin-top:5px;max-width:660px}
+.pump-badge{flex:none;font-size:11px;color:var(--coral-hi);border:1px solid rgba(255,225,160,.3);background:rgba(232,197,107,.12);border-radius:999px;padding:4px 10px;white-space:nowrap;margin-top:2px}
+.pump-body{display:grid;grid-template-columns:1fr 1.08fr}
+.pump-input{padding:22px 24px;border-right:1px solid var(--line-soft);display:flex;flex-direction:column;gap:12px}
+.pump-label{font-size:12px;color:var(--faint);letter-spacing:.04em}
+.pump-input textarea{width:100%;min-height:112px;resize:vertical;border-radius:13px;border:1px solid var(--line);background:rgba(5,9,16,.62);color:var(--ink);font:400 13.5px/1.75 var(--font-body);padding:13px 14px;outline:none;transition:border-color .2s,box-shadow .2s}
+.pump-input textarea:focus{border-color:rgba(255,225,160,.44);box-shadow:0 0 0 3px rgba(232,197,107,.1)}
+.pump-input textarea::placeholder{color:var(--faint)}
+.pump-samples{display:flex;flex-wrap:wrap;gap:7px}
+.sample-chip{font-size:11.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:rgba(214,228,246,.035);color:var(--dim);transition:color .2s,border-color .2s,background .2s}
+.sample-chip:hover,.sample-chip.on{color:var(--coral-hi);border-color:rgba(255,225,160,.34);background:rgba(232,197,107,.12)}
+.pump-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
+.pump-actions .btn{padding:10px 19px;font-size:13.5px;border-radius:11px}
+.pump-actions .btn[disabled]{opacity:.65;cursor:wait;transform:none}
+.pump-hint{font-size:11.5px;color:var(--faint);line-height:1.65}
+.pump-out{padding:22px 24px;background:rgba(5,8,14,.38);display:flex;flex-direction:column;gap:12px;min-height:330px}
+.pump-out.busy{opacity:.55}
+.pump-empty{margin:auto;text-align:center;color:var(--faint);font-size:12.5px;line-height:1.8;max-width:320px}
+.pump-empty b{display:block;font-family:var(--font-disp);font-size:13px;letter-spacing:.12em;color:var(--dim);margin-bottom:6px}
+.pump-verdict{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pump-verdict small{display:block;font-size:10.5px;letter-spacing:.12em;color:var(--faint);font-family:var(--font-disp);font-weight:700;margin-bottom:3px}
+.pump-verdict b{display:inline-flex;align-items:center;gap:7px;font-size:20px;font-weight:800;line-height:1.2}
+.pump-verdict b::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor}
+.pump-verdict b.pass{color:#8FE0C0}
+.pump-verdict b.soft{color:var(--coral-hi)}
+.pump-verdict b.drop{color:#F0A0A0}
+.pump-pill{font-family:var(--font-disp);font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim);background:rgba(214,228,246,.04)}
+.pump-pill.hard{color:#8FE0C0;border-color:rgba(143,224,192,.34);background:rgba(143,224,192,.1)}
+.pump-pill.soft{color:var(--coral-hi);border-color:rgba(255,225,160,.34);background:rgba(232,197,107,.12)}
+.pump-pill.drop{color:#F0A0A0;border-color:rgba(240,160,160,.3);background:rgba(240,160,160,.08)}
+.pump-reasons{display:flex;flex-wrap:wrap;gap:6px}
+.pump-reasons span{font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--dim);background:rgba(214,228,246,.035);line-height:1.5}
+.pump-meter{position:relative;height:7px;border-radius:999px;background:rgba(214,228,246,.08);margin:2px 0 2px}
+.pump-meter i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8FE0C0,#F7DC8D);transition:width .5s ease;min-width:3px}
+.pump-meter.drop i{background:#F0A0A0;opacity:.65}
+.pump-meter::before,.pump-meter::after{content:"";position:absolute;top:-3px;bottom:-3px;width:1px;background:rgba(214,228,246,.26);z-index:1}
+.pump-meter::before{left:30%}
+.pump-meter::after{left:60%}
+.pump-meter-legend{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);line-height:1}
+.pump-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pump-field{padding:9px 11px;border-radius:10px;border:1px solid var(--line-soft);background:rgba(214,228,246,.028);min-width:0}
+.pump-field span{display:block;font-size:10.5px;color:var(--faint);margin-bottom:2px}
+.pump-field b{display:block;font-size:12.5px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pump-field b.none{color:var(--faint);font-weight:400}
+.pump-block{padding:11px 13px;border-radius:11px;border:1px solid var(--line-soft);background:rgba(214,228,246,.028)}
+.pump-block>span{display:block;font-size:10.5px;color:var(--faint);margin-bottom:4px;letter-spacing:.03em}
+.pump-block p{font-size:12.5px;color:var(--dim);line-height:1.7;word-break:break-word}
+.pump-opener{border-color:rgba(255,225,160,.22);background:rgba(232,197,107,.07)}
+.pump-opener-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
+.pump-opener-top span{font-size:10.5px;color:var(--coral-hi);letter-spacing:.04em}
+.pump-copy{font-size:11px;color:var(--coral-hi);border:1px solid rgba(255,225,160,.3);border-radius:7px;padding:2px 8px;transition:background .2s,color .2s}
+.pump-copy:hover{background:rgba(232,197,107,.16)}
+.pump-opener p{color:var(--ink)}
+.pump-note{font-size:11.5px;color:var(--faint);line-height:1.7}
+.pump-note b{color:var(--dim);font-weight:500}
+
 /* ============ 界面截图 ============ */
 .screens-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .shot-card{border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(12px);transition:transform .25s,border-color .25s}
@@ -244,6 +305,9 @@ body{
 /* ============ 响应式 ============ */
 @media(max-width:960px){
   .feat-grid{grid-template-columns:repeat(2,1fr)}
+  .pump-body{grid-template-columns:1fr}
+  .pump-input{border-right:none;border-bottom:1px solid var(--line-soft)}
+  .pump-out{min-height:260px}
   .webscan-grid{grid-template-columns:1fr;gap:22px}
   .download{grid-template-columns:1fr;padding:26px}
   .stats{grid-template-columns:repeat(2,1fr)}
@@ -265,6 +329,10 @@ body{
   .real-cap{padding:10px 12px;font-size:11.5px}
   .series-head{flex-wrap:wrap;gap:6px 12px}
   .kicker .k-desk{display:none}
+  .pump-head{flex-direction:column;padding:18px 16px;gap:10px}
+  .pump-input,.pump-out{padding:18px 16px}
+  .pump-fields{grid-template-columns:1fr}
+  .pump-verdict b{font-size:18px}
 }
 @media(max-width:520px){
   .stats{grid-template-columns:1fr 1fr}
@@ -523,6 +591,39 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
         <h3>每日简报</h3>
         <p>按当天数据生成，只把<b>前 3 条高意向</b>放最上面；可复制文本发微信 / 飞书，可重新生成、翻历史日期。先看最值得跟的，再决定今天聊谁。</p>
       </article>
+    </div>
+
+    <!-- 交互演示：消息泵粗筛与启发式打分 -->
+    <div class="pump-demo reveal" id="messageDemo">
+      <div class="pump-head">
+        <div>
+          <span class="pump-tag">LIVE DEMO · 消息泵</span>
+          <h3>丢一条群消息进来，看它该丢还是该留</h3>
+          <p>用和客户端同源的前两步规则在浏览器里跑一遍：先粗筛，再按启发式打分分档。不联网、不上传，也不调用模型。</p>
+        </div>
+        <span class="pump-badge">浏览器端演示 · 规则版</span>
+      </div>
+      <div class="pump-body">
+        <div class="pump-input">
+          <label class="pump-label" for="demoMsg">群消息文本</label>
+          <textarea id="demoMsg" maxlength="400" placeholder="粘贴或输入一条群消息，比如：有没有大佬做过 Unity 小游戏外包？预算 5k，下个月上线">有没有大佬会做 Unity 小游戏外包？预算 5k 左右，下个月要上线，急，微信：wildcode2026</textarea>
+          <div class="pump-samples" role="group" aria-label="示例消息">
+            <button type="button" class="sample-chip on" data-sample="有没有大佬会做 Unity 小游戏外包？预算 5k 左右，下个月要上线，急，微信：wildcode2026">硬需求</button>
+            <button type="button" class="sample-chip" data-sample="最近在看 AI 智能体，想找人聊聊怎么做工作流自动化，有推荐吗">软信号</button>
+            <button type="button" class="sample-chip" data-sample="专业接单，Unity 游戏开发低价包过，有需要滴滴我">揽客广告</button>
+            <button type="button" class="sample-chip" data-sample="哈哈哈哈，好的谢谢">水群</button>
+            <button type="button" class="sample-chip" data-sample="[群公告] 本周六晚八点群内直播，禁止广告">群公告</button>
+          </div>
+          <div class="pump-actions">
+            <button type="button" class="btn btn-primary" id="demoRun">送入消息泵</button>
+            <button type="button" class="btn btn-ghost" id="demoClear">清空</button>
+          </div>
+          <p class="pump-hint">默认只看规则粗筛与启发式打分；客户端里配置模型后，候选还会交给 AI 判定。也可以自己改一段文字试试，Ctrl / ⌘ + Enter 直接运行。</p>
+        </div>
+        <div class="pump-out" id="demoOut" aria-live="polite">
+          <div class="pump-empty"><b>等待消息</b>点「送入消息泵」，或选一条示例消息。</div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -848,6 +949,205 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
       next.focus(); showStage(next.dataset.stage);
     });
   });
+
+  /* ---------- 消息泵交互演示：规则粗筛 + 启发式打分 ---------- */
+  var demoRules = {
+    demand: ['接单','外包','有偿','付费','报价','预算','定制','约稿','代做','求推荐','推荐','找人','谁能','谁会','有没有人','有没有会','有没有大佬','求助','请问','请教','怎么','如何','多少钱','价格','收费','能帮','帮做','合作','招人','招聘','兼职','实习','谁懂','哪家','想找','求带','大佬','咨询','购买','下单','做个','做一个','搭建','部署','开发'],
+    tech: ['ai','人工智能','大模型','智能体','agent','工作流','脚本','插件','自动化','游戏','unity','ue','ue5','小程序','app','网站','爬虫','模型','bot','机器人','python','node','编程','代码','开发','接口','api','软件','系统','工具','提示词','comfyui','stable diffusion','gpt','claude','deepseek','cursor','vibe','vibecoding','独立游戏','3d','渲染','建模','切片','游戏开发'],
+    seller: ['专业接单','接单中','长期接单','欢迎咨询','有需要滴滴','有需要联系','滴滴我','低价','包过','代写','刷单','点赞','互赞','互粉','互助','打卡','签到','教程','课程','训练营','领资料','免费领','接单啦','折扣','优惠','承接','代练','带做','有单子','一手资源','源头','稳定机场'],
+    chatter: ['哈哈哈','哈哈','呵呵','嗯嗯','好的','谢谢','收到','打卡','签到','来了','在吗','早上好','晚安','111','666','+1']
+  };
+  function demoHits(text, words){
+    var low = text.toLowerCase(), hits = [];
+    for (var i = 0; i < words.length; i++) if (low.indexOf(words[i]) !== -1) hits.push(words[i]);
+    return hits;
+  }
+  function demoUnique(arr){
+    var out = [];
+    for (var i = 0; i < arr.length; i++) if (out.indexOf(arr[i]) === -1) out.push(arr[i]);
+    return out;
+  }
+  function demoCoarse(raw){
+    if (!raw) return { pass: false, reasons: ['空消息'], hits: [] };
+    if (raw.length < 5) return { pass: false, reasons: ['过短'], hits: [] };
+    if (/^\[?(群公告|系统消息|群通知)\]?/.test(raw) || /撤回了一条消息|加入了群聊|移出了群聊|拍了拍|修改群名为/.test(raw)) {
+      return { pass: false, reasons: ['群公告/系统提示'], hits: [] };
+    }
+    if (/^https?:\/\/\S+$/.test(raw)) return { pass: false, reasons: ['纯链接'], hits: [] };
+    if (/^(.)\1{3,}$/.test(raw)) return { pass: false, reasons: ['刷屏'], hits: [] };
+    var demandHits = demoHits(raw, demoRules.demand);
+    var techHits = demoHits(raw, demoRules.tech);
+    var sellerHits = demoHits(raw, demoRules.seller);
+    var chatterHits = demoHits(raw, demoRules.chatter);
+    var isQ = /[?？]|吗|呢|怎么|如何|有没有|谁能|谁会|求|哪家|哪个|多少钱|能不能|可不可以/.test(raw);
+    var hits = demoUnique(demandHits.concat(techHits));
+    if (sellerHits.length && !isQ) return { pass: false, reasons: ['揽客/广告:' + sellerHits.slice(0, 2).join(',')], hits: hits };
+    if (chatterHits.length && raw.length < 12 && !demandHits.length) return { pass: false, reasons: ['水群'], hits: hits };
+    var reasons = [];
+    if (demandHits.length) {
+      reasons.push('需求词:' + demandHits.slice(0, 3).join('/'));
+      if (isQ) reasons.push('问句');
+      if (techHits.length) reasons.push('技术词:' + techHits.slice(0, 2).join('/'));
+      return { pass: true, reasons: reasons, hits: hits };
+    }
+    if (isQ && techHits.length) return { pass: true, reasons: ['问句', '技术词:' + techHits.slice(0, 2).join('/')], hits: hits };
+    if (isQ) return { pass: true, reasons: ['问句'], hits: hits };
+    return { pass: false, reasons: ['未命中需求词'], hits: hits };
+  }
+  function demoClip(s, n){ return String(s || '').replace(/\s+/g, ' ').trim().slice(0, n); }
+  function demoExtract(text){
+    var budget = (text.match(/预算[^，。,.!?\n]{0,14}/) || text.match(/\d+(?:\.\d+)?\s*(?:元|块钱|块|k|K|w|W|万|千|rmb|RMB)/) || [''])[0];
+    var deadline = (text.match(/(今天|明天|后天|本周|这周|下周|月底|月初|尽快|加急|马上|周末|这几天|近期)/) || [''])[0];
+    var contact = (text.match(/(?:微信|vx|VX|v信|wx|QQ|qq|电话|手机)[:：\s]*([A-Za-z0-9_\-]{5,})/) || ['', ''])[1];
+    return { budget: budget, deadline: deadline, contact: contact };
+  }
+  function demoScore(raw, coarse){
+    var demandHits = demoHits(raw, demoRules.demand);
+    var techHits = demoHits(raw, demoRules.tech);
+    var sellerHits = demoHits(raw, demoRules.seller);
+    var chatterHits = demoHits(raw, demoRules.chatter);
+    var hasNeed = /我(想|要|需要|这边|们|有个)|我想|想要|需要|有没有|谁能|谁会|哪位|找人|求推荐|求带|求助|请教|请问|大佬|能不能|可不可以|帮(我|忙|做)|有没有人/.test(raw);
+    var hasDirect = /外包|有偿|付费|预算|报价|定制|约稿|代做|招人|招聘|兼职|合作|做一个|做个|搭建|部署|接单|开发|推荐/.test(raw);
+    var askPrice = /多少钱|怎么收费|收费|价格|报价|预算/.test(raw);
+    var isQ = /[?？]|吗|呢|怎么|如何|有没有|谁能|谁会|求|哪家|哪个|多少钱|能不能|可不可以/.test(raw);
+    var urgent = /急|尽快|今天|明天|本周|这周|下周|月底|马上|加急|周末/.test(raw);
+    var isAnswering = (/^@|你(直接|可以|让|就|把)|直接去|就行|就好|按照/.test(raw)) && !/我(想|要|需要)/.test(raw);
+    var sellIntent = /怎么卖|能卖|收点钱|变现|有人要吗|出售|代卖|怎么变现/.test(raw);
+    var score = 0;
+    if (hasDirect) score += 0.28;
+    if (hasNeed) score += 0.14;
+    if (askPrice) score += 0.14;
+    if (urgent) score += 0.05;
+    if (techHits.length) score += techHits.length > 1 ? 0.1 : 0.06;
+    if (isQ) score += 0.04;
+    if (raw.length >= 18) score += 0.03;
+    if (sellerHits.length) score -= 0.3;
+    if (chatterHits.length) score -= 0.15;
+    if (isAnswering) score -= 0.25;
+    if (sellIntent) score -= 0.22;
+    if (!hasNeed && !hasDirect && !askPrice) score = Math.min(score, 0.32);
+    score = Math.max(0, Math.min(0.95, score));
+    score = Math.round(score * 100) / 100;
+    var kind = score >= 0.6 ? 'hard' : (score >= 0.3 ? 'soft' : 'noise');
+    var snip = demoClip(raw, 26);
+    var opener = '';
+    if (kind === 'hard') opener = '你好，在「示例群聊」看到你发的消息（' + snip + '）。这块我们做过类似的项目，想了解下具体需求和进度，方便的话聊两句？';
+    else if (kind === 'soft') opener = '你好，在「示例群聊」看到你在问「' + snip + '」，我们这边做这块比较多，有需要可以问我，不打扰的话简单聊两句？';
+    return {
+      score: score, kind: kind, reasons: coarse.reasons, fields: demoExtract(raw),
+      summary: '示例群聊 · 群友：' + demoClip(raw, 48), opener: opener
+    };
+  }
+  function demoEsc(s){
+    return String(s).replace(/[&<>"']/g, function(ch){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]; });
+  }
+  var demoText = $('#demoMsg'), demoRun = $('#demoRun'), demoClear = $('#demoClear'), demoOut = $('#demoOut');
+  var demoChips = $$('.sample-chip'), demoCurrentOpener = '', demoBusy = false;
+  function demoField(label, value){
+    return '<div class="pump-field"><span>' + label + '</span><b' + (value ? '' : ' class="none"') + '>' + demoEsc(value || '未提取到') + '</b></div>';
+  }
+  function demoRender(raw){
+    if (!raw) {
+      demoOut.innerHTML = '<div class="pump-empty"><b>等待消息</b>先写一条群消息，再点「送入消息泵」。</div>';
+      return;
+    }
+    var coarse = demoCoarse(raw);
+    var reasonsHtml = coarse.reasons.map(function(r){ return '<span>' + demoEsc(r) + '</span>'; }).join('');
+    if (!coarse.pass) {
+      demoCurrentOpener = '';
+      demoOut.innerHTML =
+        '<div class="pump-verdict"><div><small>STEP 01 · 规则粗筛</small><b class="drop">已丢弃</b></div><span class="pump-pill drop">未进候选</span></div>' +
+        '<div class="pump-reasons">' + reasonsHtml + '</div>' +
+        '<div class="pump-note">这条消息在粗筛阶段就被拦下，<b>不会进入打分，也不会消耗模型调用</b>。客户端「消息泵」屏里能看到每条被丢的原因和粗筛漏斗。</div>';
+      return;
+    }
+    var res = demoScore(raw, coarse);
+    var kindText = res.kind === 'hard' ? '硬需求' : (res.kind === 'soft' ? '软信号' : '噪音档');
+    var verdictClass = res.kind === 'hard' ? 'pass' : 'soft';
+    var pillClass = res.kind === 'hard' ? 'hard' : (res.kind === 'soft' ? 'soft' : 'drop');
+    var verdictText = res.kind === 'hard' ? '进线索收件箱' : (res.kind === 'soft' ? '软信号 · 可跟进' : '候选 · 噪音档');
+    var pct = Math.max(3, Math.round(res.score * 100));
+    var html =
+      '<div class="pump-verdict"><div><small>STEP 01–03 · 粗筛 → 打分 → 分档</small><b class="' + verdictClass + '">' + verdictText + '</b></div>' +
+      '<span class="pump-pill ' + pillClass + '">' + kindText + ' ' + res.score.toFixed(2) + '</span></div>' +
+      '<div class="pump-reasons">' + reasonsHtml + '</div>' +
+      '<div class="pump-meter' + (res.kind === 'noise' ? ' drop' : '') + '"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="pump-meter-legend"><span>0</span><span>软信号 0.3</span><span>硬需求 0.6</span><span>1.0</span></div>' +
+      '<div class="pump-fields">' + demoField('预算 / 报价', res.fields.budget) + demoField('时间', res.fields.deadline) + demoField('联系方式', res.fields.contact) + '</div>' +
+      '<div class="pump-block"><span>一句话概括</span><p>' + demoEsc(res.summary) + '</p></div>';
+    if (res.opener) {
+      demoCurrentOpener = res.opener;
+      html += '<div class="pump-block pump-opener"><div class="pump-opener-top"><span>建议开场白</span><button type="button" class="pump-copy" id="demoCopy">复制</button></div><p>' + demoEsc(res.opener) + '</p></div>';
+    } else {
+      demoCurrentOpener = '';
+      html += '<div class="pump-note">分数低于 0.3 的软信号线，会归到<b>噪音档</b>：留在候选里但不排进高意向，也不会生成开场白。</div>';
+    }
+    html += '<div class="pump-note">演示规则与客户端 <code>server/scoring.mjs</code> 同源，只看规则粗筛与启发式打分；实际客户端可再把候选交给模型判定。</div>';
+    demoOut.innerHTML = html;
+    var copyBtn = $('#demoCopy');
+    if (copyBtn) copyBtn.addEventListener('click', function(){ demoCopy(demoCurrentOpener, copyBtn); });
+  }
+  function demoCopy(text, btn){
+    function done(){
+      var old = btn.textContent;
+      btn.textContent = '已复制';
+      setTimeout(function(){ btn.textContent = old; }, 1400);
+    }
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else fallback();
+  }
+  var demoTimer = null;
+  function demoSubmit(immediate){
+    if (!demoText || !demoOut) return;
+    var raw = demoText.value.trim();
+    if (demoTimer) clearTimeout(demoTimer);
+    if (!raw || immediate) {
+      demoOut.classList.remove('busy');
+      if (demoRun) { demoRun.disabled = false; demoRun.textContent = '送入消息泵'; }
+      demoRender(raw);
+      return;
+    }
+    if (demoRun) { demoRun.disabled = true; demoRun.textContent = '分析中…'; }
+    demoOut.classList.add('busy');
+    demoBusy = true;
+    demoTimer = setTimeout(function(){
+      demoOut.classList.remove('busy');
+      if (demoRun) { demoRun.disabled = false; demoRun.textContent = '送入消息泵'; }
+      demoBusy = false;
+      demoRender(raw);
+    }, 460);
+  }
+  if (demoText && demoRun && demoOut) {
+    demoRun.addEventListener('click', function(){ demoSubmit(false); });
+    demoClear.addEventListener('click', function(){
+      demoText.value = '';
+      demoChips.forEach(function(c){ c.classList.remove('on'); });
+      demoRender('');
+      demoText.focus();
+    });
+    demoChips.forEach(function(chip){
+      chip.addEventListener('click', function(){
+        demoText.value = chip.getAttribute('data-sample') || '';
+        demoChips.forEach(function(c){ c.classList.toggle('on', c === chip); });
+        demoSubmit(false);
+      });
+    });
+    demoText.addEventListener('input', function(){
+      demoChips.forEach(function(c){ c.classList.remove('on'); });
+    });
+    demoText.addEventListener('keydown', function(e){
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); demoSubmit(false); }
+    });
+    demoRender(demoText.value.trim());
+  }
 
   /* ---------- FAQ：一次只展开一个 ---------- */
   var faqs = $$('.faq details');
