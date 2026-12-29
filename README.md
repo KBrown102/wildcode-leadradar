@@ -1,6 +1,6 @@
 # WildCode 获客雷达（WildCodeLeadRadar）
 
-WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌面壁纸、WildCode 桌面整理同一套图标家族与界面风格）。图标是深墨圆角底板 + 金色花括号 + 白色雷达环 + 珊瑚红扫描扇面与目标光点；界面主色为品牌金 #E8C56B，珊瑚红只保留在图标和雷达光点里。
+WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌面壁纸、WildCode 桌面整理同一套图标家族与界面风格）。图标是深墨圆角底板 + 金色花括号 + 白色雷达环 + 珊瑚红扫描扇面与目标光点；界面主色为品牌金 `#E8C56B`，珊瑚红只保留在图标和雷达光点里。
 
 把获客流程做成能本地跑的桌面工作台：多源接入 → 消息泵 → AI 需求识别 → 线索收件箱 → 人工触达 → 每日简报；另带「平台搜索」屏，继承获客雷达 1.0 / 2.0 的平台扫描器、扩词、打分与开场白。数据全部存在本机，不上传。
 
@@ -169,3 +169,7 @@ wildcode-leadradar\
 
 - DouyinDataReview v1.57.0（MIT，https://github.com/ZhangYukwiver/DouyinDataReview ）：内置于 `tools\DouyinDataReview`，原版二进制未修改，声明见该目录 `THIRD-PARTY-NOTICE.md`。
 - WeFlow-Lite v1.7.0（CC BY-NC-SA 4.0）：不随产品分发，由用户在「环境与工具」页自行下载安装。
+
+## 许可
+
+本仓库源码公开可见，仅供查看、学习与评估；未经 WildCode 书面许可，不得商用、二次分发或修改后发布。详见 [LICENSE](LICENSE)。第三方组件按其自身许可证执行，见上方「第三方组件」。
