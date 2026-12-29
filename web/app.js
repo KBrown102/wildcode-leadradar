@@ -1359,6 +1359,21 @@ async function renderSet(el) {
       <div style="font-size:11.5px;color:var(--muted);margin-top:8px">仅 Windows 安装版支持自动下载并安装；便携版请点「打开发布页」下载新版。后台检查只在打包后的安装版里生效。</div>
     </div>
   </div>
+
+  <div class="envsec">
+    <h3>关于 WildCode <small>桌面壁纸 · 工具箱 · 桌面整理 · 获客雷达，各有独立官网与安装包，都收在 wildcode.cn</small></h3>
+    <div class="card pad">
+      <div class="formrow" style="flex-wrap:wrap;gap:8px">
+        <button class="btn sm" data-series-url="https://wildcode.cn">WildCode 主页</button>
+        <button class="btn sm" data-series-url="https://leadradar.wildcode.cn">获客雷达官网</button>
+        <button class="btn sm" data-series-url="https://wallpaper.wildcode.cn">桌面壁纸</button>
+        <button class="btn sm" data-series-url="https://toolbox.wildcode.cn">工具箱</button>
+        <button class="btn sm" data-series-url="https://organizer.wildcode.cn">桌面整理</button>
+        <button class="btn sm" data-series-url="https://github.com/KBrown102/wildcode-leadradar">GitHub 仓库</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:8px">反馈邮箱 835311973@qq.com</div>
+    </div>
+  </div>
 `;
 
   // ---- 绑定 ----
@@ -1435,6 +1450,11 @@ async function renderSet(el) {
   if (updateCache) paintUpdateState(updateCache);
   else if (!window.lrShell) paintUpdateState({ stage: 'unsupported', current: '', message: '浏览器方式打开时不支持自动更新；安装版启动后会自动检查新版本。' });
   else paintUpdateState({ stage: 'idle', current: '', message: '正在读取版本信息…' });
+
+  // 关于 WildCode：官网与系列入口
+  el.querySelectorAll('[data-series-url]').forEach((btn) => btn.addEventListener('click', () => {
+    window.open(btn.dataset.seriesUrl, '_blank', 'noopener');
+  }));
 }
 
 
