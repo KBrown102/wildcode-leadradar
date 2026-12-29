@@ -1179,6 +1179,89 @@ async function renderEnv(el) {
 }
 
 // ================= ⑨ 设置 =================
+
+// ================= 设置页：版本与更新 =================
+let updateCache = null;
+let updateBridgeBound = false;
+
+function ensureUpdateBridge() {
+  if (updateBridgeBound) return;
+  updateBridgeBound = true;
+  const sh = window.lrShell;
+  if (!sh || !sh.getUpdateState) return;
+  if (sh.onUpdateState) sh.onUpdateState((st) => { updateCache = st; paintUpdateState(st); });
+  sh.getUpdateState().then((st) => { updateCache = st; paintUpdateState(st); }).catch(() => {});
+}
+
+function paintUpdateState(st) {
+  const cur = document.getElementById('updCurrent');
+  if (!cur) return;
+  const badge = document.getElementById('updStatus');
+  const detail = document.getElementById('updDetail');
+  const notes = document.getElementById('updNotes');
+  const actions = document.getElementById('updActions');
+  const checkBtn = document.getElementById('btnCheckUpdate');
+  const sh = window.lrShell;
+  st = st || updateCache || { stage: 'idle', current: '' };
+  cur.textContent = st.current ? ('v' + st.current) : '—';
+  const labels = {
+    idle: ['未检查', 'b-none'], checking: ['检查中…', 'b-warn'], available: ['有新版本', 'b-ok'],
+    'up-to-date': ['已是最新', 'b-ok'], downloading: ['下载中', 'b-warn'], downloaded: ['待安装', 'b-ok'],
+    error: ['检查失败', 'b-bad'], unsupported: ['不支持', 'b-none'],
+  };
+  const lb = labels[st.stage] || ['未检查', 'b-none'];
+  if (badge) { badge.textContent = lb[0]; badge.className = 'badge ' + lb[1]; }
+  if (notes) { notes.style.display = 'none'; notes.textContent = ''; }
+  if (actions) actions.innerHTML = '';
+  if (checkBtn) checkBtn.disabled = (st.stage === 'checking' || st.stage === 'downloading') || !sh || !sh.checkForUpdates;
+  if (!detail) return;
+  if (!sh || !sh.getUpdateState) {
+    detail.textContent = st.message || '浏览器方式打开时不支持自动更新；安装版启动后会自动检查新版本。';
+    return;
+  }
+  const add = (label, cls, fn) => {
+    if (!actions) return;
+    const b = document.createElement('button');
+    b.className = 'btn sm' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    actions.appendChild(b);
+  };
+  if (actions) actions.style.display = 'flex';
+  switch (st.stage) {
+    case 'checking':
+      detail.textContent = '正在向 GitHub Releases 查询最新版本…';
+      break;
+    case 'up-to-date':
+      detail.textContent = `当前已是最新版本${st.latest ? '（v' + st.latest + '）' : ''}。` + (st.checkedAt ? ` 检查时间：${new Date(st.checkedAt).toLocaleTimeString()}` : '');
+      break;
+    case 'available':
+      detail.textContent = `发现新版本 v${st.latest}，当前 v${st.current}。`;
+      if (notes) { notes.style.display = 'block'; notes.textContent = st.notes || '这个版本没有附发布说明。'; }
+      add('下载更新', 'acc', async () => { checkBtn && (checkBtn.disabled = true); try { updateCache = await sh.downloadUpdate(); paintUpdateState(updateCache); } catch (e) { toast(e.message); } });
+      add('打开发布页', '', () => sh.openReleases());
+      break;
+    case 'downloading':
+      detail.textContent = `正在下载新版本${st.latest ? ' v' + st.latest : ''}：${st.percent ?? 0}%` + (st.total ? `（${(st.total / 1048576).toFixed(1)} MB）` : '');
+      break;
+    case 'downloaded':
+      detail.textContent = `新版本 v${st.latest} 已下载完成，重启后生效；正在进行的同步或扫描会随重启结束。`;
+      add('重启并安装', 'acc', () => sh.installUpdate());
+      break;
+    case 'error':
+      detail.textContent = st.message || '检查更新失败，请稍后再试。';
+      add('重试', 'acc', async () => { try { updateCache = await sh.checkForUpdates(); paintUpdateState(updateCache); } catch (e) { toast(e.message); } });
+      add('打开发布页', '', () => sh.openReleases());
+      break;
+    case 'unsupported':
+      detail.textContent = st.message || '当前版本不支持自动安装更新。';
+      add('打开发布页', '', () => sh.openReleases());
+      break;
+    default:
+      detail.textContent = '点「检查更新」向 GitHub Releases 查询新版本；安装版启动后也会每天自动检查一次。';
+  }
+}
+
 async function renderSet(el) {
   const st = await api('/api/settings');
   S.settings = st.settings;
@@ -1259,6 +1342,23 @@ async function renderSet(el) {
       <div class="actrow"><button class="btn sm acc" id="btnSaveGeneral">保存通用设置</button><span style="font-size:12px;color:var(--muted)">改阈值会立刻按新阈值重算已有候选的分档</span></div>
     </div>
   </div>
+
+  <div class="envsec">
+    <h3>版本与更新 <small>安装版支持自动下载并安装；启动后后台每天检查一次，也可以手动检查</small></h3>
+    <div class="card pad" id="updateCard">
+      <div class="formrow" style="flex-wrap:wrap;gap:10px">
+        <span style="font-size:12.5px;color:var(--muted)">当前版本</span>
+        <b id="updCurrent" style="font-size:14px">—</b>
+        <span id="updStatus" class="badge b-none">读取中…</span>
+        <span style="flex:1"></span>
+        <button class="btn sm acc" id="btnCheckUpdate">检查更新</button>
+      </div>
+      <div id="updDetail" style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.75"></div>
+      <div id="updNotes" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:12px;color:var(--dim);white-space:pre-wrap;max-height:160px;overflow:auto"></div>
+      <div class="actrow" id="updActions" style="display:none;gap:8px;flex-wrap:wrap"></div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:8px">仅 Windows 安装版支持自动下载并安装；便携版请点「打开发布页」下载新版。后台检查只在打包后的安装版里生效。</div>
+    </div>
+  </div>
 `;
 
   // ---- 绑定 ----
@@ -1321,6 +1421,20 @@ async function renderSet(el) {
       toast('通用设置已保存，阈值已重算'); await reRender();
     } catch (e) { toast(e.message); }
   });
+
+  // 版本与更新
+  ensureUpdateBridge();
+  B('btnCheckUpdate').addEventListener('click', async () => {
+    const sh = window.lrShell;
+    if (!sh || !sh.checkForUpdates) return;
+    try {
+      updateCache = await sh.checkForUpdates();
+      paintUpdateState(updateCache);
+    } catch (e) { toast(e.message); }
+  });
+  if (updateCache) paintUpdateState(updateCache);
+  else if (!window.lrShell) paintUpdateState({ stage: 'unsupported', current: '', message: '浏览器方式打开时不支持自动更新；安装版启动后会自动检查新版本。' });
+  else paintUpdateState({ stage: 'idle', current: '', message: '正在读取版本信息…' });
 }
 
 

@@ -8,7 +8,15 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 - 桌面壳：Electron 45.8.2（无边框窗口、自绘窗口按钮、右下角系统托盘；内置本地 HTTP 服务，端口 47890 起）
 - 后端：Node（无第三方依赖，`node:sqlite` 读抖音群消息库）
 - 前端：原生 HTML/CSS/JS，无构建步骤
-- 版本：3.1.0
+- 版本：3.2.0
+
+## v3.2.0 更新
+
+- 加入自动更新（electron-updater + GitHub Release）：安装版启动 30 秒后静默检查一次新版本，之后每 24 小时检查一次，同一天不重复检查；发现新版本后可下载并在设置页重启安装。
+- 设置页新增「版本与更新」：显示当前版本、更新状态、发布说明，提供检查更新、下载更新、重启安装、打开发布页按钮。
+- 托盘右键菜单新增「检查更新」，发现新版本会把主窗口调到前面并跳到设置页；已是最新或检查失败用气泡提示。
+- 开发态、便携版不执行自动更新，设置页会显示对应说明并保留打开发布页入口。
+- 打包生成的 `latest.yml` 随 Release 上传，供已安装的客户端读取版本与校验文件。
 
 ## v3.1.0 更新
 
@@ -22,8 +30,8 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 
 | 方式 | 操作 | 说明 |
 | --- | --- | --- |
-| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.1.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；**点关闭会收进右下角托盘**，同步与消息泵继续后台跑，从托盘菜单退出 |
-| 便携版 | 直接双击 `WildCode-LeadRadar-3.1.0-portable.exe` | 免安装；首次启动会自解压，比安装版慢一点 |
+| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.2.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；**点关闭会收进右下角托盘**，同步与消息泵继续后台跑，从托盘菜单退出 |
+| 便携版 | 直接双击 `WildCode-LeadRadar-3.2.0-portable.exe` | 免安装；首次启动会自解压，比安装版慢一点 |
 | 源码 · 桌面窗口 | 双击 `启动获客雷达.bat` | 需要目录里有 `node_modules\electron\dist\electron.exe`；窗口标题「WildCode 获客雷达」 |
 | 源码 · 浏览器模式 | 双击 `浏览器方式启动.bat` | 起本地服务，就绪后自动用默认浏览器打开 `http://127.0.0.1:47890` |
 | 源码 · 命令行 | `npm install` 后 `npm start` / `node server/index.mjs` | 调试用；`npm start` 走 Electron |
@@ -42,6 +50,7 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
   - 立即同步抖音群
   - 关闭窗口时最小化到托盘（勾选开关，默认开；取消后点关闭就是直接退出，保存在数据目录 `tray.json`）
   - 开机自动启动（勾选开关；安装版和便携版可用，源码 `npm start` 状态下灰掉，因为注册的是 electron.exe）
+  - 检查更新（发现新版本时把窗口调到前面并打开设置页；已是最新或检查失败用气泡提示）
   - 退出 WildCode 获客雷达（真正停掉服务和托盘）
 - **悬停提示**：显示 `WildCode 获客雷达 · 线索 N · 候选 N · 消息 N`，每 30 秒从 `/api/overview` 刷新一次，正在同步时追加「正在同步」。
 - Windows 11 默认会把新应用的托盘图标收进 `^` 溢出区，想让它直接常驻任务栏，在「设置 → 个性化 → 任务栏 → 其他系统托盘图标」里把 WildCode 获客雷达打开即可。
@@ -83,6 +92,7 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 | 外观 | 五套主题卡（岩灰/暮海/松风/砂野/墨笺，移植自 WildCode 桌面壁纸）即时预览 + 任意强调色 + 保存到 `settings.json` |
 | 模型配置 | OpenAI 兼容接口：baseUrl / 模型名 / API Key / 单次上限 / 超时；快捷填充 DeepSeek、通义、火山方舟、本地 Ollama；可「测试连接」。未启用时用启发式规则兜底 |
 | 通用设置 | 回溯天数、硬/软阈值（改完立即重算分档）、自动同步间隔、群监控关键词 |
+| 版本与更新 | 当前版本、更新状态、检查更新 / 下载更新 / 重启安装 / 打开发布页；安装版接 GitHub Release 自动更新，开发态和便携版显示不支持说明 |
 
 ## 数据与隐私
 
@@ -112,12 +122,13 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 前置：Node 18+（推荐 22+），`npm install`（会装 Electron 和 electron-builder；国内网络可在命令前设 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 和 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`）。
 
 - 双击 `打版.bat`，或命令行 `npm run dist`：在 `release/` 下生成两个产物
-  - `WildCode-LeadRadar-Setup-3.1.0.exe`：NSIS 安装版（x64，可选安装目录，桌面 + 开始菜单快捷方式，卸载保留数据）
-  - `WildCode-LeadRadar-3.1.0-portable.exe`：便携版（x64，双击即用）
+  - `WildCode-LeadRadar-Setup-3.2.0.exe`：NSIS 安装版（x64，可选安装目录，桌面 + 开始菜单快捷方式，卸载保留数据）
+  - `WildCode-LeadRadar-3.2.0-portable.exe`：便携版（x64，双击即用）
 - 只解包不压安装包：`npm run pack`（产物在 `release/win-unpacked`，方便本地验证）。
 - 打包配置在 `electron-builder.json`：关闭 asar（保持真实文件，`server/*.mjs` 动态 import 和 `tools` 下的 exe/脚本可直接 spawn）；打包内容只含程序文件，外加 `tools/scanner` 和 `tools/DouyinDataReview`；**不含** `data/`、`截图*/`、`tools/downloads`。
 - 内置的 DouyinDataReview 有 466 MB 左右，所以安装包/便携版体积在数百 MB 量级，属预期。
 - 发布前核对版本号：`package.json` 的 `version` 同时决定产物文件名和程序内显示的版本。
+- 自动更新配置在 `electron-builder.json` 的 `publish` 段（GitHub provider，`KBrown102/wildcode-leadradar`），打包时会生成 `resources/app-update.yml` 和 `release/latest.yml`。发 Release 时除了安装版、便携版和 blockmap，必须把 `latest.yml` 一起上传，已安装客户端才能发现新版本。
 - 当前未配置代码签名，Windows SmartScreen 首次运行可能提示未知发布者，选「仍要运行」即可。
 
 ## 已知限制与注意

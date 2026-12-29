@@ -5,6 +5,13 @@
   "directories": {
     "output": "release"
   },
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "KBrown102",
+      "repo": "wildcode-leadradar"
+    }
+  ],
   "electronDist": "node_modules/electron/dist",
   "asar": false,
   "files": [

@@ -3,6 +3,7 @@
 // 窗口壳参照 wildcode-wallpaper：frame:false + 自绘窗口按钮（preload 走 IPC），底色跟主题走。
 // 右下角系统托盘（参照 WildCode 桌面壁纸 / 工具箱）：关窗收进托盘继续后台跑，托盘菜单可直达各屏、立即同步、开关开机自启、退出。
 const { app, BrowserWindow, Menu, Tray, nativeImage, shell, dialog, ipcMain } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -13,6 +14,10 @@ const DATA_DIR = app.isPackaged ? path.join(app.getPath('userData'), 'data') : p
 const DEFAULT_BG = '#121316'; // 岩灰主题底色，避免加载时白屏
 const APP_TITLE = 'WildCode 获客雷达';
 const TRAY_PREFS_FILE = path.join(DATA_DIR, 'tray.json');
+const UPDATE_CHECK_FILE = path.join(DATA_DIR, 'update-check.json');
+const RELEASE_REPO = 'KBrown102/wildcode-leadradar';
+const RELEASE_PAGE = `https://github.com/${RELEASE_REPO}/releases`;
+const UPDATE_CHECK_INTERVAL_MS = 24 * 3600 * 1000;
 const TRAY_VIEWS = [
   { id: 'v0', label: '总览' },
   { id: 'v1', label: '多源接入' },
@@ -35,6 +40,10 @@ let trayMenu = null;
 let trayStatsTimer = null;
 let trayHintShown = false;
 let trayPrefs = { closeToTray: true }; // 关窗时收进托盘（默认开）；托盘菜单里可关
+let updateState = { stage: 'idle', current: app.getVersion() };
+let updateInitialized = false;
+let updateBootTimer = null;
+let updateIntervalTimer = null;
 
 // 只允许一个工作台实例在跑
 if (!app.requestSingleInstanceLock()) {
@@ -63,6 +72,179 @@ async function startServer() {
   throw lastErr || new Error('端口都被占用');
 }
 
+// ================= 自动更新（electron-updater + GitHub Releases） =================
+function isPortableBuild() {
+  return !!process.env.PORTABLE_EXECUTABLE_FILE;
+}
+
+function broadcastUpdate() {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send('update:state', updateState);
+  }
+}
+
+function patchUpdate(next) {
+  updateState = { ...updateState, ...next };
+  broadcastUpdate();
+}
+
+function friendlyUpdateError(err) {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (/ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(raw)) return '连不上 GitHub，网络不通或太慢，可以过会儿再试';
+  if (/404/.test(raw)) return '没有找到发布版本，可能还没发布过 Release';
+  if (/net::|ERR_/i.test(raw)) return '下载中断了，检查网络后重试';
+  if (/sha512|checksum|integrity/i.test(raw)) return '下载的文件校验失败，可能被中断或被篡改，重新下载一次';
+  return raw.length > 160 ? raw.slice(0, 160) + '…' : raw;
+}
+
+function initUpdater() {
+  if (updateInitialized) return;
+  updateInitialized = true;
+  updateState = { stage: 'idle', current: app.getVersion() };
+  if (!app.isPackaged) {
+    updateState = { ...updateState, stage: 'unsupported', message: '开发模式不检查更新' };
+    return;
+  }
+  if (isPortableBuild()) {
+    updateState = { ...updateState, stage: 'unsupported', message: '便携版不支持自动安装更新，请使用安装版，或到 Releases 下载新版' };
+    return;
+  }
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.allowPrerelease = false;
+  autoUpdater.logger = null;
+
+  autoUpdater.on('checking-for-update', () => patchUpdate({ stage: 'checking', message: undefined }));
+  autoUpdater.on('update-available', (info) => {
+    patchUpdate({
+      stage: 'available', latest: info.version,
+      notes: typeof info.releaseNotes === 'string' ? info.releaseNotes : '',
+      publishedAt: info.releaseDate, releaseUrl: `${RELEASE_PAGE}/tag/v${info.version}`,
+      checkedAt: new Date().toISOString(), message: undefined,
+    });
+  });
+  autoUpdater.on('update-not-available', (info) => {
+    patchUpdate({ stage: 'up-to-date', latest: info.version, checkedAt: new Date().toISOString(), message: undefined });
+  });
+  autoUpdater.on('download-progress', (pr) => {
+    patchUpdate({ stage: 'downloading', percent: Math.round(pr.percent * 10) / 10, transferred: pr.transferred, total: pr.total, bytesPerSecond: pr.bytesPerSecond });
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    patchUpdate({ stage: 'downloaded', latest: info.version, percent: 100, message: undefined });
+  });
+  autoUpdater.on('error', (err) => {
+    console.error('[Update] error:', err);
+    patchUpdate({ stage: 'error', message: friendlyUpdateError(err) });
+  });
+}
+
+function waitUpdateOutcome(timeoutMs = 25000) {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      autoUpdater.off('update-available', done);
+      autoUpdater.off('update-not-available', done);
+      autoUpdater.off('error', done);
+      resolve(updateState);
+    };
+    const timer = setTimeout(done, timeoutMs);
+    autoUpdater.once('update-available', done);
+    autoUpdater.once('update-not-available', done);
+    autoUpdater.once('error', done);
+  });
+}
+
+async function checkForUpdates() {
+  if (!app.isPackaged) {
+    updateState = { ...updateState, stage: 'unsupported', message: '开发模式不检查更新' };
+    broadcastUpdate();
+    return updateState;
+  }
+  if (isPortableBuild()) {
+    updateState = { ...updateState, stage: 'unsupported', message: '便携版不支持自动安装更新，请使用安装版，或到 Releases 下载新版' };
+    broadcastUpdate();
+    return updateState;
+  }
+  try {
+    patchUpdate({ stage: 'checking', message: undefined });
+    const pending = waitUpdateOutcome();
+    await autoUpdater.checkForUpdates();
+    return await pending;
+  } catch (err) {
+    console.error('[Update] check failed:', err);
+    patchUpdate({ stage: 'error', message: friendlyUpdateError(err) });
+    return updateState;
+  }
+}
+
+async function downloadUpdate() {
+  if (updateState.stage !== 'available' && updateState.stage !== 'error') return updateState;
+  try {
+    patchUpdate({ stage: 'downloading', percent: 0, message: undefined });
+    await autoUpdater.downloadUpdate();
+  } catch (err) {
+    console.error('[Update] download failed:', err);
+    patchUpdate({ stage: 'error', message: friendlyUpdateError(err) });
+  }
+  return updateState;
+}
+
+function installUpdate() {
+  if (updateState.stage !== 'downloaded') return false;
+  isQuitting = true;
+  setImmediate(() => autoUpdater.quitAndInstall(false, true));
+  return true;
+}
+
+function openReleasePage() {
+  shell.openExternal(updateState.releaseUrl || RELEASE_PAGE);
+}
+
+function localDateKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function checkUpdatesIfDue() {
+  if (!app.isPackaged || isPortableBuild()) return;
+  const today = localDateKey();
+  try {
+    const j = JSON.parse(fs.readFileSync(UPDATE_CHECK_FILE, 'utf8'));
+    if (j && j.lastCheck === today) return;
+  } catch {}
+  const result = await checkForUpdates();
+  if (result.stage === 'available' || result.stage === 'up-to-date') {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(UPDATE_CHECK_FILE, JSON.stringify({ lastCheck: today, checkedAt: new Date().toISOString() }, null, 2));
+    } catch (e) { console.warn('save update check failed', e); }
+  }
+}
+
+function scheduleBackgroundUpdateCheck() {
+  if (!app.isPackaged || isPortableBuild()) return;
+  updateBootTimer = setTimeout(() => { checkUpdatesIfDue(); }, 30000);
+  updateIntervalTimer = setInterval(() => { checkUpdatesIfDue(); }, UPDATE_CHECK_INTERVAL_MS);
+}
+
+async function runManualUpdateCheck(fromTray) {
+  const st = await checkForUpdates();
+  if (fromTray && tray) {
+    try {
+      if (st.stage === 'available') {
+        showMainWindow();
+        sendTrayCommand({ type: 'go', view: 'v9' });
+        tray.displayBalloon({ iconType: 'info', title: '发现新版本', content: `WildCode 获客雷达 v${st.latest} 可用，打开设置即可下载。` });
+      } else if (st.stage === 'up-to-date') {
+        tray.displayBalloon({ iconType: 'info', title: 'WildCode 获客雷达', content: `当前已是最新版本 v${st.current}` });
+      } else if (st.stage === 'error') {
+        tray.displayBalloon({ iconType: 'warning', title: '检查更新失败', content: st.message || '请稍后再试' });
+      }
+    } catch {}
+  }
+  return st;
+}
+
 // 窗口控制：渲染层的自绘按钮经 preload 调到这里
 function registerShellIpc() {
   ipcMain.handle('shell:minimize', () => { win?.minimize(); return true; });
@@ -73,6 +255,11 @@ function registerShellIpc() {
   });
   ipcMain.handle('shell:close', () => { win?.close(); return true; });
   ipcMain.handle('shell:is-maximized', () => !!win?.isMaximized());
+  ipcMain.handle('update:state', () => updateState);
+  ipcMain.handle('update:check', () => checkForUpdates());
+  ipcMain.handle('update:download', () => downloadUpdate());
+  ipcMain.handle('update:install', () => installUpdate());
+  ipcMain.handle('update:open-releases', () => { openReleasePage(); return true; });
 }
 
 // ================= 托盘 =================
@@ -185,6 +372,7 @@ function rebuildTrayMenu() {
       click: (item) => { setAutostart(item.checked); rebuildTrayMenu(); },
     },
     { type: 'separator' },
+    { label: '检查更新', click: () => { runManualUpdateCheck(true); } },
     { label: `退出 ${APP_TITLE}`, click: () => quitApp() },
   ]);
   tray.setContextMenu(trayMenu);
@@ -311,12 +499,14 @@ function createWindow(url) {
 
 app.whenReady().then(async () => {
   try {
+    initUpdater();
     registerShellIpc();
     loadTrayPrefs();
     const info = await startServer();
     serverUrl = info.url;
     createWindow(info.url);
     createTray();
+    scheduleBackgroundUpdateCheck();
   } catch (e) {
     dialog.showErrorBox('WildCode 获客雷达 启动失败', String(e && e.stack || e));
     app.quit();
@@ -324,7 +514,11 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => { isQuitting = true; });
-app.on('will-quit', () => { destroyTray(); });
+app.on('will-quit', () => {
+  if (updateBootTimer) clearTimeout(updateBootTimer);
+  if (updateIntervalTimer) clearInterval(updateIntervalTimer);
+  destroyTray();
+});
 app.on('window-all-closed', () => {
   try { if (appServer) appServer.stop(); } catch {}
   app.quit();

@@ -18,4 +18,15 @@ contextBridge.exposeInMainWorld('lrShell', {
     ipcRenderer.on('tray:command', listener);
     return () => ipcRenderer.removeListener('tray:command', listener);
   },
+  // 自动更新：状态查询、手动检查/下载/安装、打开 Releases
+  getUpdateState: () => ipcRenderer.invoke('update:state'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  openReleases: () => ipcRenderer.invoke('update:open-releases'),
+  onUpdateState: (cb) => {
+    const listener = (_e, v) => cb(v || {});
+    ipcRenderer.on('update:state', listener);
+    return () => ipcRenderer.removeListener('update:state', listener);
+  },
 });
