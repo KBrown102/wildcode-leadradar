@@ -129,6 +129,7 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 - 内置的 DouyinDataReview 有 466 MB 左右，所以安装包/便携版体积在数百 MB 量级，属预期。
 - 发布前核对版本号：`package.json` 的 `version` 同时决定产物文件名和程序内显示的版本。
 - 自动更新配置在 `electron-builder.json` 的 `publish` 段（GitHub provider，`KBrown102/wildcode-leadradar`），打包时会生成 `resources/app-update.yml` 和 `release/latest.yml`。发 Release 时除了安装版、便携版和 blockmap，必须把 `latest.yml` 一起上传，已安装客户端才能发现新版本。
+- 官网下载按钮走国内阿里云 OSS 镜像（`wildcode-img/downloads/leadradar/`）：发版时把安装版、便携版、blockmap 和 `latest.yml` 同名上传一份，保持与 Release 一致；官网 `site/index.html` 的下载链接指向 OSS，`.github/workflows/check-site-release.yml` 同时接受 GitHub 或 OSS 链接。
 - 当前未配置代码签名，Windows SmartScreen 首次运行可能提示未知发布者，选「仍要运行」即可。
 
 ## 已知限制与注意
