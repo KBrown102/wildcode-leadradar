@@ -72,7 +72,7 @@ async function startServer() {
   throw lastErr || new Error('端口都被占用');
 }
 
-// ================= 自动更新（electron-updater + GitHub Releases） =================
+// ================= 自动更新（electron-updater + 阿里云下载 OSS 桶） =================
 function isPortableBuild() {
   return !!process.env.PORTABLE_EXECUTABLE_FILE;
 }
@@ -90,7 +90,7 @@ function patchUpdate(next) {
 
 function friendlyUpdateError(err) {
   const raw = err instanceof Error ? err.message : String(err);
-  if (/ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(raw)) return '连不上 GitHub，网络不通或太慢，可以过会儿再试';
+  if (/ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(raw)) return '连不上更新服务器，网络不通或太慢，可以过会儿再试';
   if (/404/.test(raw)) return '没有找到发布版本，可能还没发布过 Release';
   if (/net::|ERR_/i.test(raw)) return '下载中断了，检查网络后重试';
   if (/sha512|checksum|integrity/i.test(raw)) return '下载的文件校验失败，可能被中断或被篡改，重新下载一次';

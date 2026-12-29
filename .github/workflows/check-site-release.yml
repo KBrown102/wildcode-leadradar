@@ -31,8 +31,8 @@ jobs:
             const problems = [];
             const ver = tag.replace(/^v/, '');
             const hasGithub = html.includes(`releases/download/${tag}/`);
-            const hasMirror = html.includes(`downloads/leadradar/WildCode-LeadRadar-Setup-${ver}.exe`)
-              && html.includes(`downloads/leadradar/WildCode-LeadRadar-${ver}-portable.exe`);
+            const hasMirror = html.includes(`leadradar/WildCode-LeadRadar-Setup-${ver}.exe`)
+              && html.includes(`leadradar/WildCode-LeadRadar-${ver}-portable.exe`);
             if (!hasGithub && !hasMirror) {
               problems.push(`site/index.html 的下载链接没有使用最新 Release ${tag}（GitHub 或 OSS 镜像均可）`);
             }

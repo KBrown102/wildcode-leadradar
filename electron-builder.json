@@ -7,9 +7,8 @@
   },
   "publish": [
     {
-      "provider": "github",
-      "owner": "KBrown102",
-      "repo": "wildcode-leadradar"
+      "provider": "generic",
+      "url": "https://wildcode-downloads.oss-cn-chengdu.aliyuncs.com/leadradar/"
     }
   ],
   "electronDist": "node_modules/electron/dist",
@@ -29,11 +28,15 @@
     "target": [
       {
         "target": "nsis",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       },
       {
         "target": "portable",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       }
     ],
     "icon": "assets/app.ico",
@@ -50,7 +53,9 @@
     "uninstallDisplayName": "WildCode 获客雷达",
     "installerIcon": "assets/app.ico",
     "uninstallerIcon": "assets/app.ico",
-    "installerLanguages": ["zh_CN"],
+    "installerLanguages": [
+      "zh_CN"
+    ],
     "language": "2052",
     "artifactName": "WildCode-LeadRadar-Setup-${version}.exe",
     "deleteAppDataOnUninstall": false

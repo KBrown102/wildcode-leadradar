@@ -30,8 +30,8 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 
 | 方式 | 操作 | 说明 |
 | --- | --- | --- |
-| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.2.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；**点关闭会收进右下角托盘**，同步与消息泵继续后台跑，从托盘菜单退出 |
-| 便携版 | 直接双击 `WildCode-LeadRadar-3.2.0-portable.exe` | 免安装；首次启动会自解压，比安装版慢一点 |
+| 安装版（推荐） | 运行 `WildCode-LeadRadar-Setup-3.3.0.exe` | 按向导安装（可改目录），生成桌面和开始菜单快捷方式；**点关闭会收进右下角托盘**，同步与消息泵继续后台跑，从托盘菜单退出 |
+| 便携版 | 直接双击 `WildCode-LeadRadar-3.3.0-portable.exe` | 免安装；首次启动会自解压，比安装版慢一点 |
 | 源码 · 桌面窗口 | 双击 `启动获客雷达.bat` | 需要目录里有 `node_modules\electron\dist\electron.exe`；窗口标题「WildCode 获客雷达」 |
 | 源码 · 浏览器模式 | 双击 `浏览器方式启动.bat` | 起本地服务，就绪后自动用默认浏览器打开 `http://127.0.0.1:47890` |
 | 源码 · 命令行 | `npm install` 后 `npm start` / `node server/index.mjs` | 调试用；`npm start` 走 Electron |
@@ -122,14 +122,14 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 前置：Node 18+（推荐 22+），`npm install`（会装 Electron 和 electron-builder；国内网络可在命令前设 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 和 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`）。
 
 - 双击 `打版.bat`，或命令行 `npm run dist`：在 `release/` 下生成两个产物
-  - `WildCode-LeadRadar-Setup-3.2.0.exe`：NSIS 安装版（x64，可选安装目录，桌面 + 开始菜单快捷方式，卸载保留数据）
-  - `WildCode-LeadRadar-3.2.0-portable.exe`：便携版（x64，双击即用）
+  - `WildCode-LeadRadar-Setup-3.3.0.exe`：NSIS 安装版（x64，可选安装目录，桌面 + 开始菜单快捷方式，卸载保留数据）
+  - `WildCode-LeadRadar-3.3.0-portable.exe`：便携版（x64，双击即用）
 - 只解包不压安装包：`npm run pack`（产物在 `release/win-unpacked`，方便本地验证）。
 - 打包配置在 `electron-builder.json`：关闭 asar（保持真实文件，`server/*.mjs` 动态 import 和 `tools` 下的 exe/脚本可直接 spawn）；打包内容只含程序文件，外加 `tools/scanner` 和 `tools/DouyinDataReview`；**不含** `data/`、`截图*/`、`tools/downloads`。
 - 内置的 DouyinDataReview 有 466 MB 左右，所以安装包/便携版体积在数百 MB 量级，属预期。
 - 发布前核对版本号：`package.json` 的 `version` 同时决定产物文件名和程序内显示的版本。
-- 自动更新配置在 `electron-builder.json` 的 `publish` 段（GitHub provider，`KBrown102/wildcode-leadradar`），打包时会生成 `resources/app-update.yml` 和 `release/latest.yml`。发 Release 时除了安装版、便携版和 blockmap，必须把 `latest.yml` 一起上传，已安装客户端才能发现新版本。
-- 官网下载按钮走国内阿里云 OSS 镜像（`wildcode-img/downloads/leadradar/`）：发版时把安装版、便携版、blockmap 和 `latest.yml` 同名上传一份，保持与 Release 一致；官网 `site/index.html` 的下载链接指向 OSS，`.github/workflows/check-site-release.yml` 同时接受 GitHub 或 OSS 链接。
+- 自动更新配置在 `electron-builder.json` 的 `publish` 段（generic provider，指向阿里云下载 OSS 桶 `https://wildcode-downloads.oss-cn-chengdu.aliyuncs.com/leadradar/`），打包时会生成 `resources/app-update.yml` 和 `release/latest.yml`。发 Release 时除了安装版、便携版和 blockmap，必须把 `latest.yml` 一起上传，已安装客户端才能发现新版本。
+- 官网下载按钮和自动更新都走阿里云下载专用 OSS 桶（`wildcode-downloads/leadradar/`）：发版时把安装版、便携版、blockmap、`latest.yml` 和 `SHA256SUMS-<version>.txt` 同名上传一份，保持与 Release 一致；官网 `site/index.html` 的下载链接指向 OSS，`.github/workflows/check-site-release.yml` 同时接受 GitHub 或 OSS 链接。
 - 当前未配置代码签名，Windows SmartScreen 首次运行可能提示未知发布者，选「仍要运行」即可。
 
 ## 已知限制与注意
