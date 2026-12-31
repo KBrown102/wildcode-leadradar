@@ -18,6 +18,7 @@ const UPDATE_CHECK_FILE = path.join(DATA_DIR, 'update-check.json');
 const RELEASE_REPO = 'KBrown102/wildcode-leadradar';
 const RELEASE_PAGE = `https://github.com/${RELEASE_REPO}/releases`;
 const UPDATE_CHECK_INTERVAL_MS = 24 * 3600 * 1000;
+const UPDATE_FEED_FALLBACK_URL = 'https://github.com/' + RELEASE_REPO + '/releases/latest/download/';
 const TRAY_VIEWS = [
   { id: 'v0', label: '总览' },
   { id: 'v1', label: '多源接入' },
@@ -44,6 +45,7 @@ let updateState = { stage: 'idle', current: app.getVersion() };
 let updateInitialized = false;
 let updateBootTimer = null;
 let updateIntervalTimer = null;
+let updateFeed = 'default'; // default = app-update.yml 里的源；github = 检查失败后的备用源
 
 // 只允许一个工作台实例在跑
 if (!app.requestSingleInstanceLock()) {
@@ -72,7 +74,7 @@ async function startServer() {
   throw lastErr || new Error('端口都被占用');
 }
 
-// ================= 自动更新（electron-updater + 阿里云下载 OSS 桶） =================
+// ================= 自动更新（electron-updater + 阿里云 OSS 桶，失败自动切 GitHub Releases） =================
 function isPortableBuild() {
   return !!process.env.PORTABLE_EXECUTABLE_FILE;
 }
@@ -92,6 +94,7 @@ function friendlyUpdateError(err) {
   const raw = err instanceof Error ? err.message : String(err);
   if (/ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(raw)) return '连不上更新服务器，网络不通或太慢，可以过会儿再试';
   if (/404/.test(raw)) return '没有找到发布版本，可能还没发布过 Release';
+  if (/403|Forbidden|UserDisable/i.test(raw)) return '下载源返回 403（可能已停用），备用源也没连上；请稍后重试或打开发布页手动下载';
   if (/net::|ERR_/i.test(raw)) return '下载中断了，检查网络后重试';
   if (/sha512|checksum|integrity/i.test(raw)) return '下载的文件校验失败，可能被中断或被篡改，重新下载一次';
   return raw.length > 160 ? raw.slice(0, 160) + '…' : raw;
@@ -154,6 +157,20 @@ function waitUpdateOutcome(timeoutMs = 25000) {
   });
 }
 
+async function runUpdateCheckOnce() {
+  patchUpdate({ stage: 'checking', message: undefined });
+  const pending = waitUpdateOutcome();
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (err) {
+    console.error('[Update] check failed:', err);
+    if (updateState.stage !== 'error') patchUpdate({ stage: 'error', message: friendlyUpdateError(err) });
+    await pending;
+    return updateState;
+  }
+  return await pending;
+}
+
 async function checkForUpdates() {
   if (!app.isPackaged) {
     updateState = { ...updateState, stage: 'unsupported', message: '开发模式不检查更新' };
@@ -166,10 +183,14 @@ async function checkForUpdates() {
     return updateState;
   }
   try {
-    patchUpdate({ stage: 'checking', message: undefined });
-    const pending = waitUpdateOutcome();
-    await autoUpdater.checkForUpdates();
-    return await pending;
+    let st = await runUpdateCheckOnce();
+    if (st.stage === 'error' && updateFeed === 'default') {
+      console.warn('[Update] 默认更新源检查失败，改用 GitHub Releases 重试');
+      autoUpdater.setFeedURL({ provider: 'generic', url: UPDATE_FEED_FALLBACK_URL });
+      updateFeed = 'github';
+      st = await runUpdateCheckOnce();
+    }
+    return st;
   } catch (err) {
     console.error('[Update] check failed:', err);
     patchUpdate({ stage: 'error', message: friendlyUpdateError(err) });

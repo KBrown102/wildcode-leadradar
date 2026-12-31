@@ -92,7 +92,7 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 | 外观 | 五套主题卡（岩灰/暮海/松风/砂野/墨笺，移植自 WildCode 桌面壁纸）即时预览 + 任意强调色 + 保存到 `settings.json` |
 | 模型配置 | OpenAI 兼容接口：baseUrl / 模型名 / API Key / 单次上限 / 超时；快捷填充 DeepSeek、通义、火山方舟、本地 Ollama；可「测试连接」。未启用时用启发式规则兜底 |
 | 通用设置 | 回溯天数、硬/软阈值（改完立即重算分档）、自动同步间隔、群监控关键词 |
-| 版本与更新 | 当前版本、更新状态、检查更新 / 下载更新 / 重启安装 / 打开发布页；安装版接 GitHub Release 自动更新，开发态和便携版显示不支持说明 |
+| 版本与更新 | 当前版本、更新状态、检查更新 / 下载更新 / 重启安装 / 打开发布页；安装版默认走配置的下载源，检查失败会自动切 GitHub Releases 重试；开发态和便携版显示不支持说明 |
 
 ## 数据与隐私
 
@@ -129,6 +129,7 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 - 内置的 DouyinDataReview 有 466 MB 左右，所以安装包/便携版体积在数百 MB 量级，属预期。
 - 发布前核对版本号：`package.json` 的 `version` 同时决定产物文件名和程序内显示的版本。
 - 自动更新配置在 `electron-builder.json` 的 `publish` 段（generic provider，指向阿里云下载 OSS 桶 `https://wildcode-downloads.oss-cn-chengdu.aliyuncs.com/leadradar/`），打包时会生成 `resources/app-update.yml` 和 `release/latest.yml`。发 Release 时除了安装版、便携版和 blockmap，必须把 `latest.yml` 一起上传，已安装客户端才能发现新版本。
+- 检查更新失败时，`main.js` 会用 generic provider 自动切到 GitHub Releases 的 `https://github.com/KBrown102/wildcode-leadradar/releases/latest/download/` 重试（读取同目录 latest.yml，下载也在该地址），所以 OSS 临时不可用或账号被停用时仍能检查更新；Release 里的资产名必须与 latest.yml 一致。
 - 官网下载按钮和自动更新都走阿里云下载专用 OSS 桶（`wildcode-downloads/leadradar/`）：发版时把安装版、便携版、blockmap、`latest.yml` 和 `SHA256SUMS-<version>.txt` 同名上传一份，保持与 Release 一致；官网 `site/index.html` 的下载链接指向 OSS，`.github/workflows/check-site-release.yml` 同时接受 GitHub 或 OSS 链接。
 - 当前未配置代码签名，Windows SmartScreen 首次运行可能提示未知发布者，选「仍要运行」即可。
 
