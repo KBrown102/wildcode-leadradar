@@ -74,7 +74,7 @@ async function startServer() {
   throw lastErr || new Error('端口都被占用');
 }
 
-// ================= 自动更新（electron-updater + 阿里云 OSS 桶，失败自动切 GitHub Releases） =================
+// ================= 自动更新（electron-updater + GitHub Releases；旧安装包仍保留 GitHub 备用源） =================
 function isPortableBuild() {
   return !!process.env.PORTABLE_EXECUTABLE_FILE;
 }

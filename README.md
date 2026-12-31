@@ -128,9 +128,9 @@ WildCode 桌面工具系列的新成员（与 WildCode 工具箱、WildCode 桌�
 - 打包配置在 `electron-builder.json`：关闭 asar（保持真实文件，`server/*.mjs` 动态 import 和 `tools` 下的 exe/脚本可直接 spawn）；打包内容只含程序文件，外加 `tools/scanner` 和 `tools/DouyinDataReview`；**不含** `data/`、`截图*/`、`tools/downloads`。
 - 内置的 DouyinDataReview 有 466 MB 左右，所以安装包/便携版体积在数百 MB 量级，属预期。
 - 发布前核对版本号：`package.json` 的 `version` 同时决定产物文件名和程序内显示的版本。
-- 自动更新配置在 `electron-builder.json` 的 `publish` 段（generic provider，指向阿里云下载 OSS 桶 `https://wildcode-downloads.oss-cn-chengdu.aliyuncs.com/leadradar/`），打包时会生成 `resources/app-update.yml` 和 `release/latest.yml`。发 Release 时除了安装版、便携版和 blockmap，必须把 `latest.yml` 一起上传，已安装客户端才能发现新版本。
-- 检查更新失败时，`main.js` 会用 generic provider 自动切到 GitHub Releases 的 `https://github.com/KBrown102/wildcode-leadradar/releases/latest/download/` 重试（读取同目录 latest.yml，下载也在该地址），所以 OSS 临时不可用或账号被停用时仍能检查更新；Release 里的资产名必须与 latest.yml 一致。
-- 官网下载按钮和自动更新都走阿里云下载专用 OSS 桶（`wildcode-downloads/leadradar/`）：发版时把安装版、便携版、blockmap、`latest.yml` 和 `SHA256SUMS-<version>.txt` 同名上传一份，保持与 Release 一致；官网 `site/index.html` 的下载链接指向 OSS，`.github/workflows/check-site-release.yml` 同时接受 GitHub 或 OSS 链接。
+- 自动更新配置在 `electron-builder.json` 的 `publish` 段（generic provider，指向 GitHub Releases 的 `https://github.com/KBrown102/wildcode-leadradar/releases/latest/download/`），打包时会生成 `resources/app-update.yml` 和 `release/latest.yml`。发 Release 时除了安装版、便携版和 blockmap，必须把 `latest.yml` 一起上传，已安装客户端才能发现新版本。
+- 检查更新失败时，`main.js` 会用 generic provider 切到同一个 GitHub Releases 地址重试，旧版本安装包即使还配置着已停用的 OSS 源也能自动恢复；Release 里的资产名必须与 latest.yml 一致。
+- 官网下载按钮直接指向 GitHub Releases：`site/index.html` 的安装版、便携版链接使用 `releases/download/v<版本>/<文件名>`，`.github/workflows/check-site-release.yml` 只接受 GitHub 下载链接。
 - 当前未配置代码签名，Windows SmartScreen 首次运行可能提示未知发布者，选「仍要运行」即可。
 
 ## 已知限制与注意
