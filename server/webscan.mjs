@@ -162,7 +162,7 @@ export function createWebScan({ appRoot, dataDir, log = () => {} } = {}) {
     return {
       ok: !!h, port: SCAN_PORT, baseUrl: SCAN_BASE, error: err,
       scanner: h ? { browser: h.browser, browserPath: h.browserPath, browserErr: h.browserErr || null, cdp: !!h.cdp, profile: h.profile, platforms: h.platforms || [] } : null,
-      platforms: platformList(), known: platformReg.known(), dataDir: dir,
+      platforms: platformList(), known: platformReg.known(), presets: platformReg.presets(), hiddenBuiltins: platformReg.hiddenBuiltins(), dataDir: dir,
       counts: { leads: db.leads.length, runs: runs.length },
       session: session || null,
     };

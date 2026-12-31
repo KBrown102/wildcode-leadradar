@@ -1,4 +1,4 @@
-/* WildCode 获客雷达 · 前端（无框架，原生 JS） */
+﻿/* WildCode 获客雷达 · 前端（无框架，原生 JS） */
 'use strict';
 
 const S = {
@@ -16,7 +16,7 @@ const S = {
     query: '小程序 报价 外包', kws: [], kwsSel: [],
     pfs: { tieba: true, bili: true, zhihu: true, xhs: true, douyin: false, x: false },
     pace: 'normal', maxKw: 4,
-    scanning: false, es: null, log: [], pfState: {}, pfHits: {}, pfDone: {}, pfJobs: 0, pfTotal: 0, leadCount: 0, runScores: [], lastDone: false, runEnd: 0, runId: '', runStart: 0, scanBuf: [], blips: [], timer: null,
+    scanning: false, es: null, log: [], pfState: {}, pfHits: {}, pfDone: {}, pfJobs: 0, pfTotal: 0, leadCount: 0, runScores: [], lastDone: false, runEnd: 0, runId: '', runStart: 0, scanBuf: [], blips: [], timer: null, pfModal: '',
   },
   radars: {}, // 当前挂载的雷达实例：ov / ws
   env: null,
@@ -1485,6 +1485,45 @@ function wsApplyPlatforms(list, known) {
   }
   if (W.pf && !WS_PF[W.pf]) W.pf = '';
 }
+function wsManagerHtml(plats, presets, hidden, usedPresetKeys) {
+  const rows = (plats || []).map(p => `<tr>
+      <td><span class="pf-chip" style="--pf:${esc(p.hex || '#8a95a6')}">${esc(p.cn)}</span></td>
+      <td>${p.builtin ? '<span class="badge b-none">内置</span>' : '<span class="badge b-info">自定义</span>'}${p.extractPreset === 'boss' ? ' <span class="badge b-soft">专用抽取</span>' : ''}</td>
+      <td style="max-width:320px"><code style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px" title="${esc(p.searchUrl || '')}">${esc(p.searchUrl || '')}</code></td>
+      <td class="r" style="white-space:nowrap"><button class="btn sm danger" data-delpf="${esc(p.id)}" data-pfcn="${esc(p.cn)}" data-pfbuiltin="${p.builtin ? 1 : 0}">${p.builtin ? '屏蔽' : '删除'}</button></td>
+    </tr>`).join('') || '<tr><td colspan="4" class="empty">当前没有启用的平台，从上面选个模板添加，或恢复被屏蔽的内置平台</td></tr>';
+  const presetBtns = (presets || []).map(p => `<button type="button" class="btn sm" data-wsdpreset="${esc(p.key)}" title="${esc(p.tip || '')}">${esc(p.cn)}${usedPresetKeys.has(p.key) ? ' · 已添加' : ''}</button>`).join('');
+  const hiddenBtns = (hidden || []).map(h => `<button class="btn sm" data-restorepf="${esc(h.id)}">恢复 ${esc(h.cn)}</button>`).join('');
+  return `<div class="ws-pfmask" id="wsPfMask">
+    <div class="ws-pfmodal card pad" role="dialog" aria-modal="true" aria-label="平台数据源管理">
+      <div class="ws-h">
+        <b>平台数据源管理</b>
+        <span class="badge b-info">${(plats || []).length} 个启用</span>
+        ${(hidden || []).length ? `<span class="badge b-none">${hidden.length} 个已屏蔽</span>` : ''}
+        <button class="btn sm" id="wsPfClose" style="margin-left:auto">关闭</button>
+      </div>
+      <div class="ws-pfaddbox">
+        <div class="ws-pfsub">添加新平台</div>
+        <div class="dspresets">${presetBtns}<button type="button" class="btn sm" data-wsdpreset="">空白自定义</button></div>
+        <div class="dsgrid">
+          <div><label>名称 *</label><input class="input" id="wsDsName" placeholder="比如：BOSS直聘" maxlength="24" style="width:100%"></div>
+          <div><label>主题色</label><input class="input" id="wsDsColor" type="color" value="#18c8b8" style="width:100%;height:32px;padding:2px 4px"></div>
+          <div style="grid-column:1/-1"><label>搜索地址模板 *（用 {kw} 代表关键词）</label><input class="input" id="wsDsUrl" placeholder="https://www.zhipin.com/web/geek/job?query={kw}" style="width:100%"></div>
+          <div><label>登录页地址（可选）</label><input class="input" id="wsDsLogin" placeholder="https://www.zhipin.com/" style="width:100%"></div>
+          <div><label>登录 Cookie 名（可选，逗号分隔）</label><input class="input" id="wsDsCookies" placeholder="例如 __zp_stoken__, zp_at" style="width:100%"></div>
+        </div>
+        <div class="ws-tip" id="wsDsTip">选上面的模板可一键填好（BOSS直聘用职位卡片专用抽取，其余按通用链接抽取）；也可以自己填任意站点的搜索地址，地址里用 {kw} 代表关键词。</div>
+        <div class="actrow" style="margin-top:10px"><button class="btn sm acc" id="wsDsSave">保存并添加</button><button class="btn sm" id="wsDsReset">清空表单</button></div>
+      </div>
+      <div class="ws-pfsub" style="margin-top:14px">当前启用的平台（屏蔽 / 删除只从列表移除，已有线索保留）</div>
+      <div class="scroll-y ws-pflist-scroll">
+        <table class="gtbl"><thead><tr><th>平台</th><th>来源</th><th>搜索地址</th><th class="r">操作</th></tr></thead><tbody>${rows}</tbody></table>
+      </div>
+      ${(hidden || []).length ? `<div class="ws-tip">已屏蔽的内置平台：${hiddenBtns}</div>` : ''}
+      <div class="ws-tip">要登录的平台：关闭这个窗口后，在左侧「扫描器」对应行点「登录」，在专用浏览器里登一次即可；遇到验证码会停下来让你手动过。</div>
+    </div>
+  </div>`;
+}
 const WS_STATE = { new: '新线索', contacted: '已触达', replied: '对方回了', quoted: '已报价', won: '谈成', hold: '搁置', lost: '放弃' };
 const WS_EXPAND = [
   { test: /小程序|网站|官网|建站/i, kws: ['求推荐 小程序开发', '小程序 报价 多少钱', '有没有人做 网站', '外包 小程序 预算'] },
@@ -1647,6 +1686,12 @@ async function renderWebscan(el) {
   wsApplyPlatforms(st && st.platforms, st && st.known);
   if (st && st.session) W.session = st.session;
   if (!W.kws.length) { W.kws = wsExpand(W.query); W.kwsSel = W.kws.map(() => true); }
+  const presetList = (st && Array.isArray(st.presets)) ? st.presets : [];
+  const hiddenBuiltins = (st && Array.isArray(st.hiddenBuiltins)) ? st.hiddenBuiltins : [];
+  const platList = (st && Array.isArray(st.platforms)) ? st.platforms : [];
+  const pfMeta = {};
+  platList.forEach(p => { const id = p.id || p.pf; if (id) pfMeta[id] = p; });
+  const usedPresets = new Set(platList.map(p => p.preset).filter(Boolean));
 
   let d = { total: 0, totalAll: 0, counts: {}, byPf: {}, runs: [], leads: [] };
   try { d = await api('/api/webscan/leads?' + new URLSearchParams({ state: W.state, pf: W.pf, run: W.run, q: W.q })); } catch (e) { console.warn(e); }
@@ -1659,8 +1704,26 @@ async function renderWebscan(el) {
     const s = sess ? sess[k] : null;
     const txt = s ? (s.ok ? '已登录' : '未登录') : '待检测';
     const cls = s ? (s.ok ? 'ok' : 'bad') : '';
-    return `<div class="ws-pfrow">${pfBadge(k)}<span class="ws-pfst ${cls}">${txt}</span><button class="btn sm ws-login" data-pf="${k}">登录</button><span class="ws-st" id="wps-${k}">待扫</span></div>`;
+    const meta = pfMeta[k] || {};
+    return `<div class="ws-pfrow">${pfBadge(k)}<span class="ws-pfst ${cls}">${txt}</span><button class="btn sm ws-login" data-pf="${k}">登录</button><span class="ws-st" id="wps-${k}">待扫</span><button class="btn sm ws-pfdel" data-delpf="${esc(k)}" data-pfcn="${esc(WS_PF[k].cn)}" data-pfbuiltin="${meta.builtin ? 1 : 0}" title="${meta.builtin ? '从平台列表屏蔽，可随时恢复' : '从平台列表删除，已有线索保留'}">${meta.builtin ? '屏蔽' : '删除'}</button></div>`;
+  }).join('') || '<div class="ws-tip">当前没有启用的平台，点上方「＋ 添加平台」添加，或到「管理 / 恢复平台」里恢复误屏蔽的内置平台。</div>';
+  const quickBtns = presetList.map(p => {
+    const has = usedPresets.has(p.key) || Object.keys(WS_PF).includes(p.key);
+    return `<button class="btn sm ws-quickpf ${has ? 'added' : ''}" data-wsaddpreset="${esc(p.key)}" ${has ? 'disabled' : ''} title="${esc(p.tip || '')}">${has ? '已添加 · ' : '＋ '}${esc(p.cn)}</button>`;
   }).join('');
+  const srcBar = `<div class="card pad ws-srcbar" id="wsSrcBar">
+    <div class="ws-srcbar-head">
+      <div>
+        <div class="ws-srcbar-title"><b>平台数据源</b><span class="badge b-info">${Object.keys(WS_PF).length} 个启用</span>${hiddenBuiltins.length ? `<span class="badge b-none">${hiddenBuiltins.length} 个已屏蔽</span>` : ''}</div>
+        <div class="ws-meta">要加 BOSS直聘、猎聘、豆瓣、微博或任意站点，点右边「＋ 添加平台」；不想用的平台在左侧扫描器列表行尾点「屏蔽 / 删除」，已屏蔽的内置平台可随时恢复。</div>
+      </div>
+      <div class="actrow" style="margin-left:auto">
+        <button class="btn sm acc" id="wsAddPf">＋ 添加平台</button>
+        <button class="btn sm" id="wsManagePf">管理 / 恢复平台</button>
+      </div>
+    </div>
+    ${presetList.length ? `<div class="ws-quickrow"><span class="ws-lb">一键添加</span>${quickBtns}<button class="btn sm dark" id="wsCustomPf">＋ 自定义搜索地址</button></div>` : ''}
+  </div>`;
 
   const kwChips = W.kws.map((k, i) => `<button class="ws-kw ${W.kwsSel[i] ? 'on' : ''}" data-kw="${i}">${esc(k)}</button>`).join('');
   const pfPicks = Object.keys(WS_PF).map(k => `<button class="ws-kw ws-pickb ${W.pfs[k] ? 'on' : ''}" data-wp="${k}"><i style="background:${WS_PF[k].hex}"></i>${WS_PF[k].cn}</button>`).join('');
@@ -1708,7 +1771,9 @@ async function renderWebscan(el) {
   const barHtml = barItems.length ? HudCharts.bars(barItems, { max: Math.max(1, ...barItems.map(i => i.value)) }) : '<div class="empty ch-empty">本轮还没产出：光点会按平台累计在这里</div>';
   const prog0 = wsProgress();
   el.innerHTML = `
-  <div class="vtitle"><h2>平台搜索</h2><span>沿用获客雷达 1.0 的扫描器：用本机 Chrome 打开各平台公开搜索页，把「求推荐 / 报价 / 外包」类帖子收进来。只读标题、链接、作者、时间，不发消息、不碰私信。平台列表来自「多源接入 → 数据源管理」，可以自己加 BOSS直聘 等。</span></div>
+  <div class="vtitle"><h2>平台搜索</h2><span>沿用获客雷达 1.0 的扫描器：用本机 Chrome 打开各平台公开搜索页，把「求推荐 / 报价 / 外包」类帖子收进来。只读标题、链接、作者、时间，不发消息、不碰私信。平台列表就在下面「平台数据源」里直接添加、屏蔽或删除。</span></div>
+
+  ${srcBar}
 
   <div class="card pad ws-scopecard">
     <div class="ws-scope-grid">
@@ -1799,7 +1864,8 @@ async function renderWebscan(el) {
       <div class="leadlist">${cards || `<div class="card"><div class="empty">还没有平台线索。在上面「扫一轮」点「开始扫描」；或者点右上角「导入 1.0 历史线索」把以前的 ${d.totalAll ? '记录' : '线索'}拉进来。</div></div>`}</div>
       ${det}
     </div>
-  </div>`;
+  </div>
+  ${W.pfModal ? wsManagerHtml(platList, presetList, hiddenBuiltins, usedPresets) : ''}`;
 
   const $b = (id) => el.querySelector('#' + id);
   // 平台扫描雷达：扫描中高速转，结束后保留本轮光点
@@ -1891,6 +1957,80 @@ async function renderWebscan(el) {
     document.body.appendChild(a); a.click(); a.remove();
     toast('已开始导出 CSV');
   });
+
+  // —— 平台数据源：添加 / 屏蔽 / 删除 / 恢复 ——
+  const openPfModal = async (mode) => {
+    W.pfModal = mode;
+    await renderWebscan(el);
+    if (mode === 'add') { const nm = $b('wsDsName'); if (nm) { nm.focus(); nm.scrollIntoView({ block: 'center' }); } }
+  };
+  const addPlatformPreset = async (key) => {
+    const p = presetList.find(x => x.key === key); if (!p) return;
+    try {
+      const r = await api('/api/webscan/platforms', { method: 'POST', body: {
+        cn: p.cn, searchUrl: p.searchUrl, loginUrl: p.loginUrl || '', hex: p.hex,
+        cookieNames: p.cookieNames || [], preset: p.key, extractPreset: p.extractPreset || (p.key === 'boss' ? 'boss' : 'generic'),
+      } });
+      W.pfs[r.platform.id] = true;
+      toast(`已添加平台「${r.platform.cn}」，登录 / 勾选 / 扫描里已经出现`, 3600);
+      await renderWebscan(el);
+    } catch (e) { toast(e.message, 3600); }
+  };
+  if ($b('wsAddPf')) $b('wsAddPf').addEventListener('click', () => openPfModal('add'));
+  if ($b('wsCustomPf')) $b('wsCustomPf').addEventListener('click', () => openPfModal('add'));
+  if ($b('wsManagePf')) $b('wsManagePf').addEventListener('click', () => openPfModal('manage'));
+  if ($b('wsPfClose')) $b('wsPfClose').addEventListener('click', () => openPfModal(''));
+  if ($b('wsPfMask')) $b('wsPfMask').addEventListener('click', (ev) => { if (ev.target === $b('wsPfMask')) openPfModal(''); });
+  el.querySelectorAll('[data-wsaddpreset]').forEach(b => b.addEventListener('click', () => addPlatformPreset(b.dataset.wsaddpreset)));
+  let dsPreset = '';
+  const fillDs = (key) => {
+    const p = presetList.find(x => x.key === key) || null;
+    dsPreset = p ? p.key : '';
+    if (!$b('wsDsName')) return;
+    $b('wsDsName').value = p ? p.cn : '';
+    $b('wsDsUrl').value = p ? p.searchUrl : '';
+    $b('wsDsLogin').value = p ? (p.loginUrl || '') : '';
+    $b('wsDsColor').value = p && /^#[0-9a-fA-F]{6}$/.test(p.hex || '') ? p.hex : '#18c8b8';
+    $b('wsDsCookies').value = p ? (p.cookieNames || []).join(', ') : '';
+    $b('wsDsTip').textContent = p ? (p.tip || '已按模板填好，可以直接保存或改搜索地址') : '自己填任意站点的搜索地址；地址里用 {kw} 代表关键词，不知道填什么就先选个模板看格式。';
+  };
+  el.querySelectorAll('[data-wsdpreset]').forEach(btn => btn.addEventListener('click', () => fillDs(btn.dataset.wsdpreset)));
+  if ($b('wsDsReset')) $b('wsDsReset').addEventListener('click', () => { fillDs(''); const nm = $b('wsDsName'); if (nm) nm.focus(); });
+  if ($b('wsDsSave')) $b('wsDsSave').addEventListener('click', async () => {
+    const cn = $b('wsDsName').value.trim();
+    const searchUrl = $b('wsDsUrl').value.trim();
+    if (!cn) { toast('先填数据源名称'); return; }
+    if (!searchUrl || !searchUrl.includes('{kw}')) { toast('搜索地址里要用 {kw} 当关键词占位符，比如 ?q={kw}', 3200); return; }
+    try {
+      const p = presetList.find(x => x.key === dsPreset) || null;
+      const r = await api('/api/webscan/platforms', { method: 'POST', body: {
+        cn, searchUrl, loginUrl: $b('wsDsLogin').value.trim(), hex: $b('wsDsColor').value.trim(),
+        cookieNames: $b('wsDsCookies').value.split(/[\s,，]+/).map(x => x.trim()).filter(Boolean),
+        preset: dsPreset, extractPreset: dsPreset === 'boss' ? 'boss' : ((p && p.extractPreset) || 'generic'),
+      } });
+      W.pfs[r.platform.id] = true;
+      W.pfModal = '';
+      toast(`已添加平台「${r.platform.cn}」，登录 / 勾选 / 扫描里已经出现`, 3600);
+      await renderWebscan(el);
+    } catch (e) { toast(e.message, 3600); }
+  });
+  const removePlatform = async (btn) => {
+    const id = btn.dataset.delpf, cn = btn.dataset.pfcn || '', isBuiltin = btn.dataset.pfbuiltin === '1';
+    try {
+      const r = await api('/api/webscan/platforms/' + encodeURIComponent(id), { method: 'DELETE' });
+      delete W.pfs[id]; if (W.pf === id) W.pf = '';
+      toast(isBuiltin || r.hiddenBuiltin ? `已屏蔽内置平台「${cn}」，可在「管理 / 恢复平台」里恢复；已有线索保留` : `已删除平台「${cn}」，已有线索保留`, 3600);
+      await renderWebscan(el);
+    } catch (e) { toast(e.message, 3200); }
+  };
+  el.querySelectorAll('[data-delpf]').forEach(btn => btn.addEventListener('click', () => removePlatform(btn)));
+  el.querySelectorAll('[data-restorepf]').forEach(btn => btn.addEventListener('click', async () => {
+    try {
+      await api('/api/webscan/platforms/restore', { method: 'POST', body: { id: btn.dataset.restorepf } });
+      toast('已恢复内置平台');
+      await renderWebscan(el);
+    } catch (e) { toast(e.message, 3200); }
+  }));
 
   // 详情区动作
   if (cur) {

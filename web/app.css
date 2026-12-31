@@ -926,3 +926,24 @@ textarea.input { width: 100%; resize: vertical; min-height: 56px; line-height: 1
 .dsform .dsgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
 .dsform label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
 @media (max-width: 900px) { .dsform .dsgrid { grid-template-columns: 1fr; } }
+
+/* ---- 平台搜索：数据源管理条 + 弹窗 ---- */
+.ws-srcbar { margin-bottom: 14px; padding: 12px 16px !important; }
+.ws-srcbar-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ws-srcbar-title { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.ws-srcbar-title b { font-size: 13.5px; font-weight: 600; color: var(--color-text-primary); }
+.ws-srcbar .ws-meta { font-size: 11.5px; color: var(--color-text-tertiary); line-height: 1.65; }
+.ws-quickrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--color-border-light); }
+.ws-quickrow .ws-lb { font-size: 11.5px; color: var(--color-text-tertiary); margin-right: 2px; }
+.ws-quickpf.added { opacity: .55; }
+.ws-pfs .ws-pfrow { grid-template-columns: 82px 56px 44px minmax(0, 1fr) 46px; gap: 6px; }
+.ws-pfdel { padding: 2px 6px !important; font-size: 11px !important; }
+.ws-pfmask { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, .62); backdrop-filter: blur(3px); display: flex; align-items: flex-start; justify-content: center; padding: 7vh 20px 20px; overflow-y: auto; }
+.ws-pfmodal { width: min(720px, 100%); max-height: 86vh; overflow-y: auto; box-shadow: 0 24px 80px rgba(0, 0, 0, .55); }
+.ws-pfsub { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); margin-bottom: 8px; }
+.ws-pfaddbox { padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .08); border-radius: var(--radius-card, 12px); background: rgba(255, 255, 255, .025); }
+.ws-pfaddbox .dspresets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 11px; }
+.ws-pfaddbox .dsgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.ws-pfaddbox label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+.ws-pflist-scroll { max-height: 220px; margin-bottom: 6px; }
+@media (max-width: 900px) { .ws-pfaddbox .dsgrid { grid-template-columns: 1fr; } }
